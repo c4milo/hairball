@@ -1,6 +1,6 @@
 # Cognitive complexity for Verilog and SystemVerilog
 
-Status: draft 3, 2026-12-15. All rule choices are decided (section 9). The default threshold is deferred. Section 8 is empty until the tool exists.
+Status: draft 4, 2026-12-15. All rule choices are decided (section 9), except the default threshold. The tool that computes this score is `hairball`, and section 8 holds its results on four open-source designs.
 
 ## 1. What the score is for
 
@@ -110,7 +110,11 @@ In RTL a `for` loop does not run over time. The tools unroll it into copies of t
 
 **How runs are counted.** Take one expression. List its `&&` and `||` operators in source order, looking through plain parentheses. Add 1 for the first operator. Add 1 each time an operator differs from the one before it. A group under `!` or `~` is its own expression, and so is each argument of a function call and each side of a `? :`. This matches both examples in the paper.
 
-**Why `&` and `|` count inside conditions (V3).** In Verilog, one-bit signals are combined with `&` and `|` as often as with `&&` and `||`. `if (valid & ready)` and `if (valid && ready)` build the same hardware and read the same. If only `&&` counted, the score would depend on a style habit. Outside a condition the tool cannot tell a one-bit flag from a 32-bit mask without compiling the whole design, so there only `&&` and `||` count. A condition is the test of an `if` or `else if`, the test of a loop, and the part of a `? :` before the `?`.
+**Why `&` and `|` count inside conditions (V3).** In Verilog, one-bit signals are combined with `&` and `|` as often as with `&&` and `||`. `if (valid & ready)` and `if (valid && ready)` build the same hardware and read the same. If only `&&` counted, the score would depend on a style habit. Outside a condition the tool cannot tell a one-bit flag from a 32-bit mask without compiling the whole design, so there only `&&` and `||` count.
+
+**What a condition is.** The test of an `if` or `else if`, procedural or generate. The test of a `for`, `while` or `do ... while` loop. The part of a `? :` before the `?`. Each item of a `case` with a constant selector (V4).
+
+**Where in a condition `&` and `|` count.** Start at the top of the condition and go down through parentheses, `&&`, `||`, `&`, `|`, `!` and `~` only. An `&` or `|` reached that way combines truth values, so it counts. One that sits under a comparison, an index, a function call or a side of a `? :` works on data, so it does not. Examples: `if (valid & ready)` counts the `&`. `if (!(a & b))` counts it. `if ((flags & MASK) == 0)` does not, and neither does `if (lut[i & 3])`.
 
 ### 4.4 Jumps and calls
 
@@ -165,24 +169,26 @@ The tool scores every branch of an `` `ifdef ``. It does not pick one configurat
 
 Assertions (`assert`, `assume`, `cover`), properties, sequences, covergroups and constraint blocks score 0. They are separate small languages with their own kinds of difficulty. An `if` inside a property or a constraint is not counted. This is a known gap.
 
+`randcase` is not charged either. The statements inside it are scored as usual.
+
 ## 5. Units and roll-up
 
 A unit is the smallest thing that gets its own score. It plays the part that a method plays in Sonar.
 
 | Unit | Shown as |
 |---|---|
-| `always`, `always_ff`, `always_comb`, `always_latch` block | the keyword and its line, plus the block label if it has one |
+| `always`, `always_ff`, `always_comb`, `always_latch` block | the keyword and its line, plus the block label if it has one: `always_ff p_count` |
 | `initial`, `final` block | the keyword and its line |
-| `function`, `task` | its name |
-| Continuous assignment: `assign x = ...;`, or a declaration with a value such as `wire x = ...;` | `assign` and the target signal |
-| Module scope | one line per module for everything else that can score: generate constructs, `` `ifdef `` outside a unit, expressions in instance port lists |
+| `function`, `task`, and the constructor of a class | `function` or `task` and its name: `task wait_for_ack` |
+| Continuous assignment: `assign x = ...;`, or a declaration with a value such as `wire x = ...;` | `assign` and the target signal: `assign x` |
+| Module scope | `module scope`: one line per module for everything else that can score, which is generate constructs, `` `ifdef `` outside a unit, and expressions in instance port lists |
 
 A unit costs nothing by itself. A module with 30 plain registers and 30 plain assigns scores 0.
 
 Roll-up:
 
-- **Container score** = the sum of its units, module scope included. A container is a `module`, `interface`, `program`, `package` or `class`.
-- **File score** = the sum of its containers, plus anything at file scope (for example an `` `ifdef `` around a whole module).
+- **Container score** = the sum of its units, module scope included. A container is a `module`, `interface`, `program`, `package`, `class` or `checker`.
+- **File score** = the sum of its containers, plus anything at file scope (for example an `` `ifdef `` around a whole module). The report shows what is at file scope as a container named `file`.
 - For each container the report also shows the number of units and the highest unit score. A total of 120 spread over 40 blocks and a total of 120 in two blocks are different problems, and the two extra numbers tell them apart.
 - A threshold applies to a single unit by default. A second, separate limit can apply to the container total.
 
@@ -477,7 +483,80 @@ endtask
 
 ## 8. Worked examples: open-source designs
 
-Empty for now. Hand-scoring a 3000-line file is slow and easy to get wrong, so this section will hold tool output on files from PicoRV32, Ibex and others, with a few blocks checked by hand. Each design will be listed with its license and the commit it was taken from.
+These are the results of `hairball` 0.1.0 on four open-source designs, run on 2026-12-15. No file of these designs is part of this repository.
+
+| Design | Source | Commit | License | What was scored |
+|---|---|---|---|---|
+| PicoRV32 | <https://github.com/YosysHQ/picorv32> | `ef203c2b0a3fb793280f5114941416c425c5b461` | ISC | every `.v` file, testbenches and scripts included |
+| SERV | <https://github.com/olofk/serv> | `f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8` | ISC | `rtl/` |
+| Ibex | <https://github.com/lowRISC/ibex> | `71e3fedfa3b7d244e871606832eeddeb0f243551` | Apache-2.0 | `rtl/` |
+| OpenTitan | <https://github.com/lowRISC/opentitan> | `7433c2bb5a488beddffcacf15f821bd194cc60f0` | Apache-2.0 | `hw/ip/prim/rtl`, `hw/ip/spi_device/rtl`, `hw/ip/uart/rtl` |
+
+### Totals
+
+| Design | Files | Units | Total score | Highest unit | Files with a region that did not parse |
+|---|---|---|---|---|---|
+| PicoRV32 | 41 | 458 | 2917 | 447 | 12 |
+| SERV | 18 | 293 | 459 | 58 | 0 |
+| Ibex | 33 | 2074 | 3591 | 349 | 0 |
+| OpenTitan (the three folders) | 208 | 3122 | 3323 | 90 | 2 |
+
+The highest units are what a reader of these designs would expect:
+
+| Score | Unit | File |
+|---|---|---|
+| 447 | the main `always` block of the processor: one state machine of about 570 lines | `picorv32.v`, line 1402 |
+| 349 | the `always_comb` that expands compressed instructions: `case` in `case`, with `if` inside | `ibex_compressed_decoder.sv`, line 219 |
+| 235 | the main instruction decoder | `ibex_decoder.sv`, line 233 |
+| 175 | the controller state machine | `ibex_controller.sv`, line 544 |
+| 90 | `always_comb multimode_combinational` | `prim_sha2_32.sv`, line 64 |
+| 58 | the immediate decoder | `serv_immdec.v`, line 49 |
+
+### The spread of unit scores
+
+A continuous assignment is a unit, and most of them score 0: Ibex has 1669 and OpenTitan's three folders have 2293. They would hide the shape of the rest, so this table leaves them out. It counts the blocks: `always` blocks, `initial` blocks, functions, tasks and module scope lines.
+
+| Design | Blocks | Score 0 | Half are at or under | 75% | 90% | 95% | 99% | Over 15 | Over 25 | Over 50 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| PicoRV32 | 244 | 69 | 3 | 11 | 24 | 43 | 91 | 43 | 22 | 11 |
+| SERV | 49 | 5 | 2 | 8 | 15 | 37 | 58 | 5 | 5 | 1 |
+| Ibex | 405 | 96 | 2 | 5 | 13 | 30 | 69 | 32 | 24 | 12 |
+| OpenTitan | 829 | 380 | 1 | 3 | 9 | 16 | 41 | 42 | 13 | 4 |
+| All four | 1527 | 550 | 2 | 5 | 12 | 21 | 71 | 122 | 64 | 28 |
+
+How to read it: in these designs, 9 blocks in 10 score 12 or less. About 1 block in 12 scores more than 15, and about 1 in 24 scores more than 25. This is the input for choice T1 in section 9.
+
+### Checked by hand
+
+Three files were scored by hand, line by line, and compared with `hairball --explain`. All three agree.
+
+| File | Score | What it exercises |
+|---|---|---|
+| `serv/rtl/serv_bufreg.v` | 38 | generate `if` and `else if` whose depth carries into `always` blocks and assignments, `? :` chains, `&` in the test of a `? :` |
+| `ibex/rtl/ibex_csr.sv` | 5 | two reset frames, each with an `else if` after it, one of them inside a generate `if` |
+| `ibex/rtl/ibex_counter.sv` | 16 | `` `ifdef `` with `` `else ``, nested generate `if` and `else`, two reset frames that score 0 |
+
+One more check does not depend on the rules: the number of `assign` units that the tool finds is equal to the number of lines that start with `assign` in Ibex (1669) and in OpenTitan's three folders (2293).
+
+One line of `serv_bufreg.v` shows the condition rule of 4.3:
+
+```verilog
+if (i_init ? (i_cnt0 | i_cnt1) : i_en)   // +2 if, +2 ?:, and the | is not counted
+```
+
+The `|` is on a side of the `? :`. It is not reached from the top of the condition through logical operators alone, so it does not count.
+
+### What did not parse
+
+The tool does not run the preprocessor, so it sees macros and `` `ifdef `` as they are written. In PicoRV32, 24 regions in 12 files did not parse, 48 lines in all. The tool reports the lines, gives them no score, and scores the rest of the file. The causes:
+
+- A macro in the place of a module name: `` `PICORV32_REGS cpuregs ( ... ); ``.
+- An `` `ifdef `` in the middle of a port list or a parameter list.
+- `` `error ``, which is not a directive of the standard.
+- `expect` used as the name of a task. It is a keyword in SystemVerilog, and the file is Verilog-2005.
+- `restrict(...)`, a statement of the Yosys formal flow.
+
+Ibex and SERV parsed in full. In OpenTitan's three folders, 3 lines in 2 files did not parse.
 
 ## 9. Choices
 
@@ -501,7 +580,8 @@ Each row is a decision for the project owner. Sections 4 to 7 assume the recomme
 - **Timing.** Clock domain crossings, pipeline depth and the relation between a signal and its delayed copies are invisible to it.
 - **Bit widths and types.** The tool reads syntax only and does not compile the design. That is why `&` outside a condition cannot be classified.
 - **One configuration.** Every `` `ifdef `` branch and every `generate` branch is scored, even branches that are never built together.
-- **What is inside macros.** A macro call is free, and its body is not scored.
+- **What is inside macros.** A macro call is free, and its body is not scored. The arguments of a macro call are not scored either, since the tool cannot know what the macro does with them.
+- **Code that needs the preprocessor to make sense.** The tool reads the file as written. Where a macro or an `` `ifdef `` breaks the syntax, the tool reports the lines as not parsed and gives them no score. Section 8 lists the cases found so far.
 - **Assertions, properties, covergroups and constraints.** See 4.7.
 - **Names, comments and layout.** Bad names make any score optimistic.
 - **Size.** A long flat block scores low. Length is a different number.
