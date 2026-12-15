@@ -1,0 +1,6 @@
+# Open-source designs fetched for testing. Each keeps its own license.
+.corpus/
+# Parser candidates and other local tools.
+.venv/
+.tools/
+.DS_Store
