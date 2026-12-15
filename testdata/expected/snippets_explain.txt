@@ -1,0 +1,111 @@
+testdata/snippets/01_mux_assign.sv  score 1
+  module mux_assign  line 2  score 1
+    assign y  line 8  score 1
+      line 8  +1  ?:
+
+testdata/snippets/02_ternary_chain.sv  score 3
+  module ternary_chain  line 2  score 3
+    assign y  line 12  score 3
+      line 12  +1  ?:
+      line 13  +1  ?: chain
+      line 14  +1  ?: chain
+
+testdata/snippets/03_ternary_nested.sv  score 3
+  module ternary_nested  line 2  score 3
+    assign y  line 9  score 3
+      line 9  +1  ?:
+      line 9  +2  ?:  (nesting 1)
+
+testdata/snippets/04_counter_reset.sv  score 2
+  module counter_reset  line 3  score 2
+    always_ff  line 10  score 2
+      line 11  +0  reset frame
+      line 14  +1  if
+      line 16  +1  else if
+
+testdata/snippets/05_counter_reset_flat.sv  score 2
+  module counter_reset_flat  line 2  score 2
+    always_ff  line 9  score 2
+      line 10  +0  reset frame
+      line 12  +1  else if
+      line 14  +1  else if
+
+testdata/snippets/06_case_decoder.sv  score 1
+  module case_decoder  line 2  score 1
+    always_comb  line 8  score 1
+      line 9  +1  case
+
+testdata/snippets/07_fsm_next_state.sv  score 9
+  module fsm_next_state  line 2  score 9
+    always_comb  line 14  score 9
+      line 16  +1  case
+      line 18  +2  if  (nesting 1)
+      line 22  +2  if  (nesting 1)
+      line 22  +1  &&
+      line 24  +1  else if
+      line 28  +2  if  (nesting 1)
+
+testdata/snippets/08_nested_ifs.sv  score 10
+  module nested_ifs  line 2  score 10
+    always_ff  line 13  score 10
+      line 14  +1  if
+      line 15  +2  if  (nesting 1)
+      line 16  +3  if  (nesting 2)
+      line 17  +4  if  (nesting 3)
+
+testdata/snippets/09_flat_condition.sv  score 2
+  module flat_condition  line 2  score 2
+    assign do_write  line 14  score 1
+      line 14  +1  &&
+    always_ff  line 16  score 1
+      line 17  +1  if
+
+testdata/snippets/10_for_loop.sv  score 4
+  module for_loop  line 2  score 4
+    always_comb  line 10  score 4
+      line 13  +1  for
+      line 14  +2  if  (nesting 1)
+      line 14  +1  &&
+
+testdata/snippets/11_generate_if.sv  score 4
+  module generate_if  line 2  score 4
+    module scope  line 2  score 2
+      line 10  +1  generate if
+      line 15  +1  generate else
+    always_ff  line 11  score 2
+      line 12  +2  if  (nesting 1)
+
+testdata/snippets/12_ifdef.sv  score 4
+  module ifdef_gate  line 2  score 4
+    module scope  line 2  score 2
+      line 7  +1  `ifdef
+      line 9  +1  `else
+    always_latch  line 11  score 2
+      line 12  +2  if  (nesting 1)
+
+testdata/snippets/13_reverse_case.sv  score 4
+  module reverse_case  line 2  score 4
+    always_comb  line 12  score 4
+      line 13  +1  case
+      line 15  +1  case item
+      line 16  +1  case item
+      line 17  +1  case item
+
+testdata/snippets/14_logic_runs.sv  score 8
+  module logic_runs  line 2  score 8
+    always_comb  line 11  score 8
+      line 15  +1  if
+      line 15  +1  &&
+      line 17  +1  if
+      line 17  +1  &&
+      line 17  +1  ||
+      line 19  +1  if
+      line 19  +1  &
+      line 19  +1  |
+
+testdata/snippets/15_task_loop.sv  score 3
+  module task_loop  line 2  score 3
+    task wait_for_ack  line 8  score 3
+      line 10  +1  repeat
+      line 12  +2  if  (nesting 1)
+

@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: Apache-2.0
+
+//! The limits and the fixed numbers of the command line.
+
+/// The largest source file that hairball reads, in bytes: 64 MiB. A larger file is reported
+/// and not scored.
+pub const source_len_max = 67_108_864;
+
+/// The exit status when each file was scored and no score is over a limit.
+pub const exit_ok = 0;
+
+/// The exit status when a unit or a container is over its limit.
+pub const exit_over_limit = 1;
+
+/// The exit status for a wrong argument, for a path that hairball could not read, and under
+/// `--strict` for a file with a region that was not parsed.
+pub const exit_failure = 2;
+
+/// The base of the numbers that the options take.
+pub const decimal = 10;

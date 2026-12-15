@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: Apache-2.0
+
+//! Runs the command line over testdata/ and compares what it prints with the stored expected
+//! results of testdata/expected/. `zig build test -Dupdate-golden` writes those files again.
+//! Read the diff before a commit: it is the change of behaviour.
+const std = @import("std");
+const build_options = @import("build_options");
+const cli = @import("cli.zig");
+
+const Allocator = std.mem.Allocator;
+const Dir = std.Io.Dir;
+const testing = std.testing;
+
+/// The most bytes of a stored expected result.
+const golden_len_max = 1_048_576;
+
+/// The buffer of the writer that the logger writes to. The logger needs 4096 bytes or more.
+const err_capacity = 4096;
+
+const snippets = "testdata/snippets";
+const broken_file = "testdata/broken/unparsed_region.sv";
+
+const Run = struct {
+    status: u8,
+    out: []const u8,
+    err: []const u8,
+};
+
+/// Runs hairball with `arguments`, in memory.
+fn run(arena: Allocator, arguments: []const [:0]const u8) !Run {
+    var out: std.Io.Writer.Allocating = .init(arena);
+    var err: std.Io.Writer.Allocating = try .initCapacity(arena, err_capacity);
+    const given = try arena.alloc([:0]const u8, arguments.len + 1);
+    given[0] = "hairball";
+    @memcpy(given[1..], arguments);
+    const context: cli.Context = .{
+        .gpa = testing.allocator,
+        .arena = arena,
+        .io = testing.io,
+        .cwd = Dir.cwd(),
+        .out = &out.writer,
+        .err = &err.writer,
+    };
+    const status = try cli.run(&context, given);
+    return .{ .status = status, .out = out.written(), .err = err.written() };
+}
+
+const Golden = struct {
+    /// The file of testdata/expected that holds the standard output.
+    file: []const u8,
+    arguments: []const [:0]const u8,
+    status: u8 = cli.constants.exit_ok,
+};
+
+const goldens = [_]Golden{
+    .{ .file = "snippets_table.txt", .arguments = &.{snippets} },
+    .{ .file = "snippets_all.txt", .arguments = &.{ "--all", snippets } },
+    .{ .file = "snippets_explain.txt", .arguments = &.{ "--explain", snippets } },
+    .{
+        .file = "snippets_limits.txt",
+        .arguments = &.{ "--top", "3", "--threshold", "8", "--module-threshold", "9", snippets },
+        .status = cli.constants.exit_over_limit,
+    },
+    .{
+        .file = "snippets.json",
+        .arguments = &.{ "--json", "--threshold", "8", snippets },
+        .status = cli.constants.exit_over_limit,
+    },
+    .{ .file = "fsm_explain.txt", .arguments = &.{ "--explain", "--all", snippets ++ "/07_fsm_next_state.sv" } },
+    .{ .file = "broken_explain.txt", .arguments = &.{ "--explain", broken_file } },
+};
+
+fn expect_golden(arena: Allocator, file: []const u8, actual: []const u8) !void {
+    const path = try std.fmt.allocPrint(arena, "testdata/expected/{s}", .{file});
+    if (build_options.update_golden) {
+        return Dir.cwd().writeFile(testing.io, .{ .sub_path = path, .data = actual });
+    }
+    const expected = Dir.cwd().readFileAlloc(testing.io, path, arena, .limited(golden_len_max)) catch |cause| {
+        std.debug.print("cannot read {s}; `zig build test -Dupdate-golden` writes it\n", .{path});
+        return cause;
+    };
+    try testing.expectEqualStrings(expected, actual);
+}
+
+test "the reports match the stored expected results" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    for (goldens) |golden| {
+        const result = try run(arena, golden.arguments);
+        errdefer std.debug.print("golden: {s}\nstderr: {s}\n", .{ golden.file, result.err });
+        try testing.expectEqual(golden.status, result.status);
+        try expect_golden(arena, golden.file, result.out);
+    }
+}
+
+test "the JSON report is valid JSON with the score of each snippet" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const result = try run(arena, &.{ "--json", snippets });
+    const root = (try std.json.parseFromSliceLeaky(std.json.Value, arena, result.out, .{})).object;
+    const files = root.get("files").?.array.items;
+    try testing.expectEqual(@as(usize, 15), files.len);
+    try testing.expectEqualStrings("testdata/snippets/01_mux_assign.sv", files[0].object.get("path").?.string);
+    try testing.expectEqual(@as(i64, 60), root.get("summary").?.object.get("score").?.integer);
+    try testing.expectEqual(@as(i64, 10), root.get("summary").?.object.get("max_unit").?.integer);
+}
+
+test "a score over the limit gives status 1, and a score equal to it passes" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const cases = [_]struct { arguments: []const [:0]const u8, status: u8 }{
+        .{ .arguments = &.{snippets}, .status = cli.constants.exit_ok },
+        .{ .arguments = &.{ "--threshold", "10", snippets }, .status = cli.constants.exit_ok },
+        .{ .arguments = &.{ "--threshold=9", snippets }, .status = cli.constants.exit_over_limit },
+        .{ .arguments = &.{ "--module-threshold", "10", snippets }, .status = cli.constants.exit_ok },
+        .{ .arguments = &.{ "--module-threshold", "9", snippets }, .status = cli.constants.exit_over_limit },
+        .{ .arguments = &.{ "--json", "--threshold", "0", snippets }, .status = cli.constants.exit_over_limit },
+    };
+    for (cases) |case| {
+        const result = try run(arena, case.arguments);
+        try testing.expectEqual(case.status, result.status);
+        try testing.expectEqualStrings("", result.err);
+    }
+}
+
+test "a path that cannot be read gives status 2, and the rest is still scored" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const result = try run(arena_state.allocator(), &.{ "testdata/no_such_file.sv", snippets ++ "/01_mux_assign.sv" });
+    try testing.expectEqual(cli.constants.exit_failure, result.status);
+    try testing.expectEqualStrings(
+        "ERROR hairball: cannot read the path path=testdata/no_such_file.sv cause=FileNotFound\n",
+        result.err,
+    );
+    try testing.expect(std.mem.indexOf(u8, result.out, "assign y") != null);
+}
+
+test "a region that was not parsed is a warning, and an error under --strict" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const lenient = try run(arena, &.{broken_file});
+    try testing.expectEqual(cli.constants.exit_ok, lenient.status);
+    try testing.expect(std.mem.indexOf(u8, lenient.err, "part of the file was not parsed") != null);
+    try testing.expect(std.mem.indexOf(u8, lenient.out, "1 files hold regions that were not parsed") != null);
+    const strict = try run(arena, &.{ "--strict", broken_file });
+    try testing.expectEqual(cli.constants.exit_failure, strict.status);
+}
+
+test "a wrong argument gives status 2 and the help" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const result = try run(arena_state.allocator(), &.{ "--colour", snippets });
+    try testing.expectEqual(cli.constants.exit_failure, result.status);
+    try testing.expectEqualStrings("", result.out);
+    try testing.expect(std.mem.startsWith(u8, result.err, "hairball: unknown option --colour\n\n"));
+    try testing.expect(std.mem.indexOf(u8, result.err, "Usage: hairball") != null);
+}
+
+test "--version and --help print and give status 0" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const version = try run(arena, &.{"--version"});
+    try testing.expectEqual(cli.constants.exit_ok, version.status);
+    try testing.expectEqualStrings("hairball " ++ build_options.version ++ "\n", version.out);
+    const help = try run(arena, &.{"--help"});
+    try testing.expectEqual(cli.constants.exit_ok, help.status);
+    try testing.expect(std.mem.startsWith(u8, help.out, "hairball scores"));
+}
+
+test "--verbose logs each file" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const result = try run(arena_state.allocator(), &.{ "--verbose", snippets ++ "/01_mux_assign.sv" });
+    try testing.expectEqualStrings(
+        "INFO  hairball: scored path=testdata/snippets/01_mux_assign.sv score=1\n",
+        result.err,
+    );
+}

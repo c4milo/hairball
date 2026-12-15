@@ -1,0 +1,214 @@
+// SPDX-License-Identifier: Apache-2.0
+
+//! Branches, loops, `fork` and calls (sections 4.1, 4.2 and 4.4).
+const std = @import("std");
+const tree_sitter = @import("tree-sitter");
+const score = @import("score.zig");
+const tags = @import("score_tags.zig");
+const constants = @import("constants.zig");
+const walk = @import("score_walker.zig");
+
+const Node = tree_sitter.Node;
+const Walker = walk.Walker;
+const Error = score.Error;
+
+/// How an `if` is charged.
+const IfMode = enum {
+    /// +1 and the nesting penalty. The body is one level deeper.
+    normal,
+    /// It comes after an `else`, so it is an `else if`: +1 with no penalty.
+    chained,
+    /// The reset frame of a clocked block: free, and the body is no deeper (section 4.5).
+    frame,
+};
+
+/// Where the walk is in the parts of one `if`.
+const IfState = struct {
+    mode: IfMode,
+    seen_if: bool = false,
+    /// Whether the last token was an `else`, at line `else_line`.
+    after_else: bool = false,
+    else_line: u32 = 0,
+};
+
+/// An `if` with its `else if` and `else` parts. The parser gives them as one list:
+/// `if ( test ) body else if ( test ) body else body`.
+pub fn if_statement(walker: *Walker, node: Node, nesting: u32) Error!void {
+    var state: IfState = .{ .mode = if_mode(walker, node) };
+    var next = walker.first_child();
+    while (next) |child| : (next = walker.next_child()) {
+        if (child.isNamed()) {
+            try if_part(walker, &state, child, nesting);
+        } else try if_token(walker, &state, child, nesting);
+    }
+}
+
+fn if_mode(walker: *Walker, node: Node) IfMode {
+    if (walker.take_frame(node)) return .frame;
+    if (walker.take_pending(node, .else_if) != null) return .chained;
+    return .normal;
+}
+
+fn if_token(walker: *Walker, state: *IfState, token: Node, nesting: u32) Error!void {
+    if (walk.is_token(token, "else")) {
+        state.after_else = true;
+        state.else_line = walk.line_of(token);
+        return;
+    }
+    if (!walk.is_token(token, "if")) return;
+    if (!state.seen_if) {
+        state.seen_if = true;
+        return charge_first_if(walker, state.mode, walk.line_of(token), nesting);
+    }
+    if (!state.after_else) return;
+    state.after_else = false;
+    try charge_else_if(walker, state, nesting);
+}
+
+fn charge_first_if(walker: *Walker, mode: IfMode, line: u32, nesting: u32) Error!void {
+    switch (mode) {
+        .normal => try walker.structural(line, nesting, "if"),
+        .chained => try walker.flat(line, "else if"),
+        .frame => try walker.note(line, "reset frame"),
+    }
+}
+
+fn charge_else_if(walker: *Walker, state: *IfState, nesting: u32) Error!void {
+    if (state.mode != .frame) return walker.flat(state.else_line, "else if");
+    // The frame ends here. This `else if` is charged as an `if` at the level of the block.
+    state.mode = .normal;
+    try walker.structural(state.else_line, nesting, "else if");
+}
+
+fn if_part(walker: *Walker, state: *IfState, part: Node, nesting: u32) Error!void {
+    switch (walker.tag_of(part)) {
+        .wrapper => try walker.visit(part, nesting, true),
+        .statement => try if_body(walker, state, part, nesting),
+        else => try walker.visit(part, nesting, false),
+    }
+}
+
+fn if_body(walker: *Walker, state: *IfState, body: Node, nesting: u32) Error!void {
+    const in_frame = state.mode == .frame;
+    if (in_frame) return walker.visit(body, nesting, false);
+    if (!state.after_else) return walker.visit(body, nesting + 1, false);
+    state.after_else = false;
+    if (direct_if(walker, body)) |inner| {
+        // An `else` that holds an `if` and nothing else is an `else if`.
+        walker.pending = .{ .node = inner, .what = .else_if };
+        return walker.visit(body, nesting, false);
+    }
+    try walker.flat(state.else_line, "else");
+    try walker.visit(body, nesting + 1, false);
+}
+
+/// The `if` that is all of `statement`, with no `begin` around it.
+fn direct_if(walker: *const Walker, statement: Node) ?Node {
+    var current = statement;
+    var steps: u32 = 0;
+    while (steps < constants.wrapper_depth_max) : (steps += 1) {
+        switch (walker.tag_of(current)) {
+            .statement => current = walker.only_named_child(current) orelse return null,
+            .conditional_statement => return current,
+            else => return null,
+        }
+    }
+    return null;
+}
+
+/// `case`, `casez`, `casex` and `case ... inside`: +1 for the statement. With a constant
+/// selector, as in `case (1'b1)`, each item after the first is +1 too (V4).
+pub fn case_statement(walker: *Walker, nesting: u32) Error!void {
+    var constant_selector = false;
+    var items: u32 = 0;
+    var next = walker.first_child();
+    while (next) |child| : (next = walker.next_child()) {
+        switch (walker.tag_of(child)) {
+            .case_keyword => try walker.structural(walk.line_of(child), nesting, keyword_of(child)),
+            .case_expression => {
+                constant_selector = walker.is_literal(child);
+                try walker.visit(child, nesting, false);
+            },
+            .case_item => {
+                if (constant_selector and items != 0) try walker.flat(walk.line_of(child), "case item");
+                items += 1;
+                try case_item(walker, nesting, constant_selector);
+            },
+            else => {
+                // `case (x) inside` holds its keyword as a bare token.
+                if (walk.is_token(child, "case")) try walker.structural(walk.line_of(child), nesting, "case");
+                try walker.visit(child, nesting, false);
+            },
+        }
+    }
+}
+
+fn keyword_of(case_keyword: Node) []const u8 {
+    const token = case_keyword.child(0) orelse return "case";
+    return token.kind();
+}
+
+/// One item of a `case`. Its body is one level deeper. With a constant selector, the
+/// expression of the item is a condition.
+fn case_item(walker: *Walker, nesting: u32, constant_selector: bool) Error!void {
+    var next = walker.first_child();
+    while (next) |part| : (next = walker.next_child()) {
+        if (walker.tag_of(part) == .statement) {
+            try walker.visit(part, nesting + 1, false);
+        } else try walker.visit(part, nesting, constant_selector);
+    }
+}
+
+/// `for`, `foreach`, `while`, `do ... while`, `repeat` and `forever`.
+pub fn loop_statement(walker: *Walker, nesting: u32) Error!void {
+    var charged = false;
+    var has_condition = false;
+    var next = walker.first_child();
+    while (next) |child| : (next = walker.next_child()) {
+        if (child.isNamed()) {
+            try loop_part(walker, child, nesting, has_condition);
+            continue;
+        }
+        if (charged) continue;
+        has_condition = tags.loop_has_condition.get(child.kind()) orelse continue;
+        charged = true;
+        try walker.structural(walk.line_of(child), nesting, child.kind());
+    }
+}
+
+fn loop_part(walker: *Walker, part: Node, nesting: u32, has_condition: bool) Error!void {
+    switch (walker.tag_of(part)) {
+        .statement => try walker.visit(part, nesting + 1, false),
+        .expression => try walker.visit(part, nesting, has_condition),
+        else => try walker.visit(part, nesting, false),
+    }
+}
+
+/// 4.4: `fork ... join` is free, and its body is one level deeper.
+pub fn fork(walker: *Walker, nesting: u32) Error!void {
+    var next = walker.first_child();
+    while (next) |child| : (next = walker.next_child()) {
+        const deeper: u32 = @intFromBool(walker.tag_of(child) == .statement);
+        try walker.visit(child, nesting + deeper, false);
+    }
+}
+
+/// 4.4: a function or a task that calls itself pays 1, one time.
+pub fn call(walker: *Walker, node: Node, nesting: u32) Error!void {
+    if (calls_own_unit(walker, node)) {
+        walker.unit_pointer(walker.unit.?).recursion_charged = true;
+        try walker.flat(walk.line_of(node), "recursion");
+    }
+    try walker.children(nesting, false);
+}
+
+/// Whether `node` calls the function or task that the walk is in, and that unit did not pay
+/// for a call to itself yet.
+fn calls_own_unit(walker: *Walker, node: Node) bool {
+    const reference = walker.unit orelse return false;
+    const unit = walker.unit_pointer(reference);
+    if (unit.kind != .function and unit.kind != .task) return false;
+    if (unit.recursion_charged) return false;
+    const callee = node.namedChild(0) orelse return false;
+    return std.mem.eql(u8, walker.text(callee), unit.name);
+}

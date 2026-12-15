@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: Apache-2.0
+
+//! Cases for `? :` and for runs of logical operators: docs/metric.md, section 4.3.
+const expect_cases = @import("score_test.zig").expect_cases;
+const expect_statements = @import("score_test.zig").expect_statements;
+
+test "the conditional operator" {
+    try expect_statements(&.{
+        .{ .name = "one", .score = 1, .source = "x = a ? b : c;" },
+        .{ .name = "chain on the false side (V2)", .score = 3, .source = "x = a ? b : c ? d : e ? f : g;" },
+        .{ .name = "chain through parentheses", .score = 2, .source = "x = a ? b : (c ? d : e);" },
+        .{ .name = "nested on the true side", .score = 3, .source = "x = a ? (b ? c : d) : e;" },
+        .{ .name = "in the condition, which is not deeper", .score = 2, .source = "x = (a ? b : c) ? d : e;" },
+        .{ .name = "a link of a chain keeps the level", .score = 4, .source = "x = a ? b : c ? (d ? e : f) : g;" },
+        .{ .name = "in an if", .score = 3, .source = "if (a) x = b ? c : d;" },
+        .{ .name = "two in one statement", .score = 2, .source = "x = (a ? b : c) + (d ? e : f);" },
+        .{ .name = "in a call argument", .score = 1, .source = "x = f(a ? b : c);" },
+    });
+}
+
+test "runs of && and ||" {
+    try expect_statements(&.{
+        .{ .name = "one run", .score = 1, .source = "x = a && b && c;" },
+        .{ .name = "two runs", .score = 2, .source = "x = a && b || c;" },
+        .{ .name = "three runs", .score = 3, .source = "x = a && b || c && d;" },
+        .{ .name = "parentheses do not start a run", .score = 1, .source = "x = a && (b && c);" },
+        .{ .name = "parentheses keep the order of the operators", .score = 2, .source = "x = a && (b || c);" },
+        .{ .name = "back to the first kind", .score = 3, .source = "x = a || (b && c) || d;" },
+        .{ .name = "negation starts a run", .score = 2, .source = "x = a && !(b && c);" },
+        .{ .name = "a call argument starts a run", .score = 2, .source = "x = a && f(b && c);" },
+        .{ .name = "each side of ?: starts a run", .score = 3, .source = "x = (a && b) ? (c && d) : e;" },
+        .{ .name = "comparisons are free", .score = 1, .source = "x = (a == b) && (c != d) && (e < f);" },
+    });
+}
+
+test "& and | count only in a condition (V3)" {
+    try expect_statements(&.{
+        .{ .name = "outside a condition", .score = 0, .source = "x = a & b | c;" },
+        .{ .name = "in an if", .score = 2, .source = "if (a & b) x = 1;" },
+        .{ .name = "two kinds in an if", .score = 3, .source = "if (a & b | c) x = 1;" },
+        .{ .name = "mixed with &&", .score = 2, .source = "if (a & b && c) x = 1;" },
+        .{ .name = "under a negation", .score = 2, .source = "if (!(a & b)) x = 1;" },
+        .{ .name = "a mask under a comparison", .score = 1, .source = "if ((flags & mask) == 0) x = 1;" },
+        .{ .name = "a mask in an index", .score = 1, .source = "if (lut[i & 3]) x = 1;" },
+        .{ .name = "reduction operators are free", .score = 1, .source = "if (&bits) x = 1;" },
+        .{ .name = "xor is free", .score = 1, .source = "if (a ^ b) x = 1;" },
+        .{ .name = "in the test of ?:", .score = 2, .source = "x = (a & b) ? c : d;" },
+        .{ .name = "in the sides of ?:", .score = 1, .source = "x = a ? (b & c) : (d | e);" },
+        .{ .name = "in the body of an if", .score = 1, .source = "if (a) x = b & c;" },
+        .{ .name = "in a loop test", .score = 2, .source = "for (int i = 0; (i < 4) & run; i++) x[i] = 0;" },
+        .{ .name = "in an else if", .score = 3, .source = "if (a) x = 1; else if (b | c) x = 2;" },
+        .{ .name = "in a side of ?: in a condition", .score = 2, .source = "if (a ? (b | c) : d) x = 1;" },
+        .{ .name = "in a call argument in a condition", .score = 1, .source = "if (f(a & b)) x = 1;" },
+    });
+}
+
+test "expressions outside the always blocks" {
+    try expect_cases(&.{
+        .{ .name = "a continuous assignment", .score = 2, .source =
+        \\module flat(input logic a, b, c, output logic y);
+        \\  assign y = a && b || c;
+        \\endmodule
+        \\
+        },
+        .{ .name = "a declaration with a value", .score = 1, .source =
+        \\module flat(input logic a, b, c);
+        \\  wire y = a ? b : c;
+        \\endmodule
+        \\
+        },
+        .{ .name = "a port of an instance", .score = 1, .source =
+        \\module flat(input logic a, b, c);
+        \\  child u_child (.d(a ? b : c));
+        \\endmodule
+        \\
+        },
+        .{ .name = "a module with no branches", .score = 0, .source =
+        \\module flat(input logic clk, input logic [7:0] d, output logic [7:0] q);
+        \\  logic [7:0] sum;
+        \\  assign sum = d + 8'd1;
+        \\  always_ff @(posedge clk) q <= sum;
+        \\endmodule
+        \\
+        },
+    });
+}

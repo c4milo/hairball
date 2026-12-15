@@ -1,0 +1,33 @@
+.{
+    .name = .hairball,
+    .version = "0.1.0",
+    .fingerprint = 0xb272594c7312e90b,
+    .minimum_zig_version = "0.16.0",
+    .dependencies = .{
+        .tree_sitter = .{
+            .url = "git+https://github.com/tree-sitter/zig-tree-sitter?ref=v0.26.0#0cf58172e61f6fdd16f681cde42b4acb531a23db",
+            .hash = "tree_sitter-0.26.0-8heIf3CaAQDeVTQc0DMSBhbQAEx5aF-dTen4_LPxMgrv",
+        },
+        .tree_sitter_systemverilog = .{
+            .url = "https://github.com/gmlarumbe/tree-sitter-systemverilog/archive/refs/tags/v0.5.0.tar.gz",
+            .hash = "N-V-__8AADAo-gNUIGFdCTAlX132oiWVQRLCNN5nJm14U13U",
+        },
+        .stdx = .{
+            .url = "git+https://github.com/c4milo/stdx?ref=v0.10.0#793beb4237039b8601edee4aa67f41b7b36379b0",
+            .hash = "stdx-0.10.0-BD60tg9kaACLDG5mtk3_cT_UlJRHswC6YqNh3hQQWPWg",
+        },
+        .pepegrillo = .{
+            .url = "git+https://github.com/c4milo/pepegrillo#53540160c6900953b64841366668473632d27024",
+            .hash = "pepegrillo-0.0.0-axiFUKPcDQC2IQGzXfCagOe2KdcB_Ad8t8Gb63yQCBsf",
+            .lazy = true,
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tools",
+        "LICENSE",
+        "README.md",
+    },
+}

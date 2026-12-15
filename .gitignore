@@ -4,3 +4,8 @@
 .venv/
 .tools/
 .DS_Store
+
+# Zig build output and unpacked dependencies.
+.zig-cache/
+zig-out/
+zig-pkg/

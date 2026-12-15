@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: Apache-2.0
+
+//! Tests of the reports over scores written by hand, so that they do not need the parser.
+const std = @import("std");
+const score = @import("score");
+const report = @import("report.zig");
+
+const testing = std.testing;
+
+const decoder_increments = [_]score.Increment{
+    .{ .line = 4, .cost = 1, .nesting = 0, .what = "if" },
+    .{ .line = 5, .cost = 2, .nesting = 1, .what = "case" },
+};
+
+const decoder_units = [_]score.Unit{
+    .{ .kind = .always_comb, .name = "p_decode", .line = 3, .score = 3, .increments = &decoder_increments },
+    .{ .kind = .assign, .name = "ready", .line = 9, .score = 0, .increments = &.{} },
+    .{ .kind = .scope, .name = "", .line = 1, .score = 1, .increments = &.{
+        .{ .line = 11, .cost = 1, .nesting = 0, .what = "generate if" },
+    } },
+};
+
+const decoder_containers = [_]score.Container{
+    .{ .kind = .module, .name = "decoder", .line = 1, .score = 4, .max_unit = 3, .units = &decoder_units },
+};
+
+const files = [_]score.FileScore{
+    .{ .path = "rtl/decoder.sv", .score = 4, .containers = &decoder_containers, .unparsed = &.{} },
+};
+
+test "summarize counts the units and the scores over a limit" {
+    const summary = report.summarize(&files, .{ .unit_limit = 2, .container_limit = 4 });
+    try testing.expectEqual(@as(u32, 1), summary.files);
+    try testing.expectEqual(@as(u32, 1), summary.containers);
+    try testing.expectEqual(@as(u32, 3), summary.units);
+    try testing.expectEqual(@as(u32, 4), summary.score);
+    try testing.expectEqual(@as(u32, 3), summary.max_unit);
+    try testing.expectEqual(@as(u32, 1), summary.units_over_limit);
+    try testing.expectEqual(@as(u32, 0), summary.containers_over_limit);
+}
+
+test "a score equal to the limit passes" {
+    try testing.expect(!report.is_over(15, 15));
+    try testing.expect(report.is_over(16, 15));
+    try testing.expect(!report.is_over(1000, null));
+}
+
+test "labels name the kind and then the name" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const container = &decoder_containers[0];
+    try testing.expectEqualStrings("always_comb p_decode", try report.unit_label(arena, &decoder_units[0], container));
+    try testing.expectEqualStrings("assign ready", try report.unit_label(arena, &decoder_units[1], container));
+    try testing.expectEqualStrings("module scope", try report.unit_label(arena, &decoder_units[2], container));
+    try testing.expectEqualStrings("module decoder", try report.container_label(arena, container));
+}
+
+test "the table ranks the units and reports each score over a limit" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    var output: std.Io.Writer.Allocating = .init(testing.allocator);
+    defer output.deinit();
+    try report.write_table(&output.writer, arena_state.allocator(), &files, .{ .unit_limit = 2 });
+    try testing.expectEqualStrings(
+        \\SCORE  UNIT                  CONTAINER       LOCATION
+        \\    3  always_comb p_decode  module decoder  rtl/decoder.sv:3
+        \\    1  module scope          module decoder  rtl/decoder.sv:1
+        \\
+        \\TOTAL  UNITS    MAX  CONTAINER       LOCATION
+        \\    4      3      3  module decoder  rtl/decoder.sv:1
+        \\
+        \\rtl/decoder.sv:3: error: [unit-score] always_comb p_decode in module decoder scored 3 (max 2)
+        \\
+        \\1 files, 1 containers, 3 units, score 4, highest unit 3
+        \\1 units over the limit of 2
+        \\
+    , output.written());
+}
+
+test "the explain report lists each increment" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    var output: std.Io.Writer.Allocating = .init(testing.allocator);
+    defer output.deinit();
+    try report.write_explain(&output.writer, arena_state.allocator(), &files, .{});
+    try testing.expectEqualStrings(
+        \\rtl/decoder.sv  score 4
+        \\  module decoder  line 1  score 4
+        \\    always_comb p_decode  line 3  score 3
+        \\      line 4  +1  if
+        \\      line 5  +2  case  (nesting 1)
+        \\    module scope  line 1  score 1
+        \\      line 11  +1  generate if
+        \\
+        \\
+    , output.written());
+}
+
+test "the JSON report parses and holds the limits" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var output: std.Io.Writer.Allocating = .init(testing.allocator);
+    defer output.deinit();
+    try report.write_json(&output.writer, arena, &files, .{ .unit_limit = 2 }, "0.0.0");
+
+    const parsed = try std.json.parseFromSliceLeaky(std.json.Value, arena, output.written(), .{});
+    const root = parsed.object;
+    try testing.expectEqualStrings("hairball", root.get("tool").?.string);
+    try testing.expectEqual(@as(i64, 2), root.get("limits").?.object.get("unit").?.integer);
+    try testing.expect(root.get("limits").?.object.get("module").? == .null);
+    const container = root.get("files").?.array.items[0].object.get("containers").?.array.items[0].object;
+    try testing.expectEqualStrings("module", container.get("kind").?.string);
+    const unit = container.get("units").?.array.items[0].object;
+    try testing.expect(unit.get("over_limit").?.bool);
+    try testing.expectEqual(@as(i64, 3), unit.get("score").?.integer);
+}

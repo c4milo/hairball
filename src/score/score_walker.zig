@@ -1,0 +1,359 @@
+// SPDX-License-Identifier: Apache-2.0
+
+//! The walk over the tree of one file: where the cursor is, which unit takes a charge, and
+//! which function reads each node kind. The functions that read the constructs of
+//! docs/metric.md are in the files beside this one.
+const std = @import("std");
+const tree_sitter = @import("tree-sitter");
+const score = @import("score.zig");
+const tags = @import("score_tags.zig");
+const constants = @import("constants.zig");
+const units = @import("score_units.zig");
+const branches = @import("score_branches.zig");
+const expressions = @import("score_expressions.zig");
+const generate = @import("score_generate.zig");
+const directives = @import("score_directives.zig");
+const result = @import("score_result.zig");
+
+const Allocator = std.mem.Allocator;
+const Node = tree_sitter.Node;
+const Tag = tags.Tag;
+const Error = score.Error;
+
+/// The state of one run of logical operators (section 4.3).
+pub const Run = struct { last: tags.Logic = .none };
+
+/// A message from a node to one node below it. The sender finds the receiver by a look ahead,
+/// and the receiver takes the message when the walk reaches it.
+pub const Pending = struct {
+    node: Node,
+    what: What,
+    run: ?*Run = null,
+
+    pub const What = enum { else_if, ternary_chain, generate_else_if, run };
+};
+
+pub const UnitBuilder = struct {
+    kind: score.UnitKind,
+    name: []const u8,
+    line: u32,
+    score: u32 = 0,
+    increments: std.ArrayList(score.Increment) = .empty,
+    /// Whether the unit paid for a call to itself (section 4.4).
+    recursion_charged: bool = false,
+};
+
+pub const ContainerBuilder = struct {
+    kind: score.ContainerKind,
+    name: []const u8,
+    line: u32,
+    units: std.ArrayList(UnitBuilder) = .empty,
+    /// The index of the unit of kind `scope`, when the container has one.
+    scope_unit: ?u32 = null,
+};
+
+/// A unit, by the index of its container and its index in it.
+pub const UnitReference = struct { container: u32, unit: u32 };
+
+pub const Walker = struct {
+    arena: Allocator,
+    /// The file as written. The names of units are read from it.
+    source: []const u8,
+    tags: []const Tag,
+    /// On the node that the walk reads.
+    cursor: tree_sitter.TreeCursor,
+    /// Whether the tree holds a region that the parser did not read.
+    has_errors: bool,
+
+    containers: std.ArrayList(ContainerBuilder) = .empty,
+    /// The containers around the node that the walk reads, outermost first.
+    open_containers: std.ArrayList(u32) = .empty,
+    file_container: ?u32 = null,
+    unit: ?UnitReference = null,
+    in_continuous_assign: bool = false,
+
+    /// How many `` `ifdef `` are open at the node that the walk reads.
+    directive_depth: u32 = 0,
+    /// The offsets of the `` `ifndef `` and the `` `endif `` of an include guard.
+    guard_open: ?u32 = null,
+    guard_close: ?u32 = null,
+
+    /// The `if` that is the reset frame of the block that the walk is in (section 4.5).
+    frame: ?Node = null,
+    pending: ?Pending = null,
+
+    unparsed: std.ArrayList(score.LineRange) = .empty,
+
+    /// Walks the tree under `root` and returns the score of the file.
+    pub fn run(self: *Walker, root: Node, path: []const u8) Error!score.FileScore {
+        try directives.find_include_guard(self);
+        self.cursor.reset(root);
+        try self.visit(root, 0, false);
+        return result.finish(self, path);
+    }
+
+    // The tree.
+
+    pub fn first_child(self: *Walker) ?Node {
+        return if (self.cursor.gotoFirstChild()) self.cursor.node() else null;
+    }
+
+    /// The next child. After the last child the cursor goes back to the parent, so a loop over
+    /// children runs to its end.
+    pub fn next_child(self: *Walker) ?Node {
+        if (self.cursor.gotoNextSibling()) return self.cursor.node();
+        _ = self.cursor.gotoParent();
+        return null;
+    }
+
+    pub fn tag_of(self: *const Walker, node: Node) Tag {
+        const id = node.kindId();
+        return if (id < self.tags.len) self.tags[id] else .other;
+    }
+
+    pub fn text(self: *const Walker, node: Node) []const u8 {
+        return self.source[node.startByte()..node.endByte()];
+    }
+
+    /// The one named child of `node`. A comment does not count.
+    pub fn only_named_child(self: *const Walker, node: Node) ?Node {
+        var found: ?Node = null;
+        var index: u32 = 0;
+        while (index < node.namedChildCount()) : (index += 1) {
+            const child = node.namedChild(index) orelse continue;
+            if (self.tag_of(child) == .comment) continue;
+            if (found != null) return null;
+            found = child;
+        }
+        return found;
+    }
+
+    /// The first named child of `node` with the tag `tag`.
+    pub fn child_with_tag(self: *const Walker, node: Node, tag: Tag) ?Node {
+        var index: u32 = 0;
+        while (index < node.namedChildCount()) : (index += 1) {
+            const child = node.namedChild(index) orelse continue;
+            if (self.tag_of(child) == tag) return child;
+        }
+        return null;
+    }
+
+    /// The expression inside the parentheses and the wrappers that `node` starts with.
+    pub fn unwrap(self: *const Walker, node: Node) Node {
+        var current = node;
+        var steps: u32 = 0;
+        while (steps < constants.wrapper_depth_max) : (steps += 1) {
+            if (!self.holds_one_expression(current)) return current;
+            current = self.only_named_child(current) orelse return current;
+        }
+        return current;
+    }
+
+    fn holds_one_expression(self: *const Walker, node: Node) bool {
+        return switch (self.tag_of(node)) {
+            .expression => node.childByFieldName("operator") == null,
+            .wrapper, .case_expression => true,
+            .primary => is_parenthesized(node),
+            else => false,
+        };
+    }
+
+    /// Whether `node` is a number or another literal, with or without parentheses.
+    pub fn is_literal(self: *const Walker, node: Node) bool {
+        const inner = self.unwrap(node);
+        if (self.tag_of(inner) != .primary) return false;
+        const only = self.only_named_child(inner) orelse return false;
+        return std.mem.eql(u8, only.kind(), "primary_literal");
+    }
+
+    // The score.
+
+    pub fn unit_pointer(self: *Walker, reference: UnitReference) *UnitBuilder {
+        return &self.containers.items[reference.container].units.items[reference.unit];
+    }
+
+    fn current_container(self: *Walker) Allocator.Error!u32 {
+        if (self.open_containers.getLastOrNull()) |index| return index;
+        if (self.file_container) |index| return index;
+        const index: u32 = @intCast(self.containers.items.len);
+        try self.containers.append(self.arena, .{ .kind = .file, .name = "", .line = 1 });
+        self.file_container = index;
+        return index;
+    }
+
+    fn add_unit(self: *Walker, kind: score.UnitKind, name: []const u8, line: u32) Allocator.Error!UnitReference {
+        const container = try self.current_container();
+        const list = &self.containers.items[container].units;
+        try list.append(self.arena, .{ .kind = kind, .name = name, .line = line });
+        return .{ .container = container, .unit = @intCast(list.items.len - 1) };
+    }
+
+    /// Starts a unit. Returns the unit that was open, which `close_unit` takes.
+    pub fn open_unit(self: *Walker, kind: score.UnitKind, name: []const u8, line: u32) Allocator.Error!?UnitReference {
+        const before = self.unit;
+        self.unit = try self.add_unit(kind, name, line);
+        return before;
+    }
+
+    pub fn close_unit(self: *Walker, before: ?UnitReference) void {
+        self.unit = before;
+    }
+
+    /// The unit that takes what is outside each other unit of the container (section 5).
+    fn scope_unit(self: *Walker) Allocator.Error!UnitReference {
+        const container = try self.current_container();
+        if (self.containers.items[container].scope_unit) |unit| {
+            return .{ .container = container, .unit = unit };
+        }
+        const reference = try self.add_unit(.scope, "", self.containers.items[container].line);
+        self.containers.items[container].scope_unit = reference.unit;
+        return reference;
+    }
+
+    fn charge(self: *Walker, line: u32, cost: u32, nesting: u32, what: []const u8) Allocator.Error!void {
+        const reference = self.unit orelse try self.scope_unit();
+        const unit = self.unit_pointer(reference);
+        unit.score += cost;
+        try unit.increments.append(self.arena, .{ .line = line, .cost = cost, .nesting = nesting, .what = what });
+    }
+
+    /// +1, and +1 for each level of nesting. An open `` `ifdef `` is a level too (section 4.6,
+    /// V5).
+    pub fn structural(self: *Walker, line: u32, nesting: u32, what: []const u8) Allocator.Error!void {
+        const level = nesting + self.directive_depth;
+        try self.charge(line, 1 + level, level, what);
+    }
+
+    /// +1 with no nesting penalty.
+    pub fn flat(self: *Walker, line: u32, what: []const u8) Allocator.Error!void {
+        try self.charge(line, 1, 0, what);
+    }
+
+    /// Records a construct that is free, so that the report says why it is.
+    pub fn note(self: *Walker, line: u32, what: []const u8) Allocator.Error!void {
+        if (self.unit != null) try self.charge(line, 0, 0, what);
+    }
+
+    pub fn add_unparsed(self: *Walker, node: Node) Allocator.Error!void {
+        const start = node.startPoint();
+        var end = node.endPoint();
+        // A region that ends at the start of a line does not hold that line.
+        if (end.column == 0 and end.row > start.row) end.row -= 1;
+        try self.unparsed.append(self.arena, .{ .first = start.row + 1, .last = end.row + 1 });
+    }
+
+    /// Copies a name out of the source, with one space for each run of white space, and cut at
+    /// `constants.name_len_max` bytes.
+    pub fn clean_name(self: *Walker, raw: []const u8) Allocator.Error![]const u8 {
+        var name: std.ArrayList(u8) = .empty;
+        var words = std.mem.tokenizeAny(u8, raw, " \t\r\n");
+        while (words.next()) |word| {
+            if (name.items.len != 0) try name.append(self.arena, ' ');
+            try name.appendSlice(self.arena, word);
+        }
+        if (name.items.len <= constants.name_len_max) return name.items;
+        name.shrinkRetainingCapacity(constants.name_len_max);
+        try name.appendSlice(self.arena, constants.name_cut_mark);
+        return name.items;
+    }
+
+    /// Takes the message that waits for `node`, when it is of kind `what`.
+    pub fn take_pending(self: *Walker, node: Node, what: Pending.What) ?Pending {
+        const pending = self.pending orelse return null;
+        if (pending.what != what or !pending.node.eql(node)) return null;
+        self.pending = null;
+        return pending;
+    }
+
+    /// Whether `node` is the reset frame of the block. The frame is taken once.
+    pub fn take_frame(self: *Walker, node: Node) bool {
+        const frame = self.frame orelse return false;
+        if (!frame.eql(node)) return false;
+        self.frame = null;
+        return true;
+    }
+
+    // The walk.
+
+    /// Visits each child of the node that the cursor is on.
+    pub fn children(self: *Walker, nesting: u32, in_condition: bool) Error!void {
+        var next = self.first_child();
+        while (next) |child| : (next = self.next_child()) try self.visit(child, nesting, in_condition);
+    }
+
+    /// Visits `node`, which the cursor is on. `nesting` is the level of the code around it.
+    /// `in_condition` says that `node` is the test of a condition, where `&` and `|` count
+    /// (section 4.3, V3).
+    pub fn visit(self: *Walker, node: Node, nesting: u32, in_condition: bool) Error!void {
+        if (node.isError()) return directives.unparsed_region(self, node);
+        if (self.has_errors and node.isMissing()) return self.add_unparsed(node);
+
+        switch (self.tag_of(node)) {
+            .comment, .macro_definition => {},
+            .skipped => directives.depth_only(self),
+            .directive => try directives.directive(self, node, nesting),
+
+            .module => try units.container(self, node, nesting, .module),
+            .interface => try units.container(self, node, nesting, .interface),
+            .program => try units.container(self, node, nesting, .program),
+            .package => try units.container(self, node, nesting, .package),
+            .class => try units.container(self, node, nesting, .class),
+            .checker => try units.container(self, node, nesting, .checker),
+
+            .always => try units.always(self, node, nesting),
+            .initial => try units.block(self, node, nesting, .initial, ""),
+            .final => try units.block(self, node, nesting, .final, ""),
+            .function => try units.subroutine(self, node, nesting, .function),
+            .task => try units.subroutine(self, node, nesting, .task),
+            .constructor => try units.block(self, node, nesting, .function, "new"),
+            .continuous_assign => try units.continuous_assign(self, nesting),
+            .assignment => try units.assignment(self, node, nesting),
+            .net_declaration_assignment => try units.net_declaration_assignment(self, node, nesting),
+
+            .conditional_statement => try branches.if_statement(self, node, nesting),
+            .case_statement => try branches.case_statement(self, nesting),
+            .loop_statement => try branches.loop_statement(self, nesting),
+            .par_block => try branches.fork(self, nesting),
+            // 4.4: a jump to a label.
+            .disable_statement => try self.flat(line_of(node), "disable"),
+            .tf_call => try branches.call(self, node, nesting),
+
+            .if_generate => try generate.if_generate(self, node, nesting),
+            .loop_generate => try generate.loop_generate(self, nesting),
+            .case_generate => try generate.case_generate(self, nesting),
+
+            .conditional_expression => try expressions.ternary(self, node, nesting),
+            .expression => try expressions.expression(self, node, nesting, in_condition),
+            .wrapper, .case_expression => try self.children(nesting, in_condition),
+            .primary => try self.children(nesting, in_condition and is_parenthesized(node)),
+
+            .other,
+            .always_keyword,
+            .statement,
+            .timing_control,
+            .edge_identifier,
+            .seq_block,
+            .case_keyword,
+            .case_item,
+            .generate_block,
+            .conditional_generate,
+            .case_generate_item,
+            => try self.children(nesting, false),
+        }
+    }
+};
+
+pub fn line_of(node: Node) u32 {
+    return node.startPoint().row + 1;
+}
+
+/// Whether `node` starts with a `(`, as a parenthesized expression does.
+pub fn is_parenthesized(node: Node) bool {
+    const first = node.child(0) orelse return false;
+    return !first.isNamed() and std.mem.eql(u8, first.kind(), "(");
+}
+
+/// Whether `node` is the token `token`.
+pub fn is_token(node: Node, token: []const u8) bool {
+    return !node.isNamed() and std.mem.eql(u8, node.kind(), token);
+}

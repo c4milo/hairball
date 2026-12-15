@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: Apache-2.0
+
+//! Turns what the walk recorded into the score of the file: the roll-up of section 5.
+const std = @import("std");
+const score = @import("score.zig");
+const walk = @import("score_walker.zig");
+
+const Allocator = std.mem.Allocator;
+const Walker = walk.Walker;
+
+/// The score of the file that `walker` walked.
+pub fn finish(walker: *Walker, path: []const u8) Allocator.Error!score.FileScore {
+    const containers = try walker.arena.alloc(score.Container, walker.containers.items.len);
+    var total: u32 = 0;
+    for (walker.containers.items, containers) |*builder, *container| {
+        container.* = try finish_container(walker.arena, builder);
+        total += container.score;
+    }
+    std.mem.sort(score.Container, containers, {}, container_before);
+    return .{
+        .path = path,
+        .score = total,
+        .containers = containers,
+        .unparsed = try merge_unparsed(walker),
+    };
+}
+
+fn finish_container(arena: Allocator, builder: *const walk.ContainerBuilder) Allocator.Error!score.Container {
+    const units = try arena.alloc(score.Unit, builder.units.items.len);
+    var sum: u32 = 0;
+    var max: u32 = 0;
+    for (builder.units.items, units) |*from, *unit| {
+        unit.* = .{
+            .kind = from.kind,
+            .name = from.name,
+            .line = from.line,
+            .score = from.score,
+            .increments = from.increments.items,
+        };
+        sum += from.score;
+        max = @max(max, from.score);
+    }
+    std.mem.sort(score.Unit, units, {}, unit_before);
+    return .{
+        .kind = builder.kind,
+        .name = builder.name,
+        .line = builder.line,
+        .score = sum,
+        .max_unit = max,
+        .units = units,
+    };
+}
+
+/// File order. The scope unit has the line of its container, and comes first on that line.
+fn unit_before(_: void, left: score.Unit, right: score.Unit) bool {
+    if (left.line != right.line) return left.line < right.line;
+    return left.kind == .scope and right.kind != .scope;
+}
+
+/// File order. What is outside each other container comes first.
+fn container_before(_: void, left: score.Container, right: score.Container) bool {
+    if (left.line != right.line) return left.line < right.line;
+    return left.kind == .file and right.kind != .file;
+}
+
+fn range_before(_: void, left: score.LineRange, right: score.LineRange) bool {
+    return left.first < right.first;
+}
+
+/// The regions with no score, in file order. Two regions that touch become one.
+fn merge_unparsed(walker: *Walker) Allocator.Error![]const score.LineRange {
+    const ranges = walker.unparsed.items;
+    if (ranges.len == 0) return &.{};
+    std.mem.sort(score.LineRange, ranges, {}, range_before);
+    var merged: std.ArrayList(score.LineRange) = .empty;
+    try merged.append(walker.arena, ranges[0]);
+    for (ranges[1..]) |range| {
+        const last = &merged.items[merged.items.len - 1];
+        if (range.first > last.last + 1) {
+            try merged.append(walker.arena, range);
+        } else last.last = @max(last.last, range.last);
+    }
+    return merged.items;
+}

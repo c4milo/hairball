@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: Apache-2.0
+
+//! The command line of hairball: reads the arguments, scores each file, writes the report and
+//! picks the exit status. `src/main.zig` gives it the real files and writers, and the tests
+//! give it buffers.
+const std = @import("std");
+const stdx = @import("stdx");
+const score = @import("score");
+const report = @import("report");
+const build_options = @import("build_options");
+const arguments = @import("cli_arguments.zig");
+const files = @import("cli_files.zig");
+
+pub const constants = @import("constants.zig");
+
+const Allocator = std.mem.Allocator;
+
+/// Writes the problems of a run to the standard error, one line each.
+const Logger = stdx.log.Logger(.{ .format = .text, .level = .info });
+
+/// What a run reads from and writes to.
+pub const Context = struct {
+    /// Holds what lives for one step, such as the text of one file.
+    gpa: Allocator,
+    /// Holds what lives until the end of the run.
+    arena: Allocator,
+    io: std.Io,
+    /// The folder that the paths of the command line start from.
+    cwd: std.Io.Dir,
+    /// Gets the report.
+    out: *std.Io.Writer,
+    /// Gets the problems. Its buffer holds 4096 bytes or more, for the logger.
+    err: *std.Io.Writer,
+    color: stdx.log.ColorProfile = .none,
+};
+
+pub const Error = Allocator.Error || std.Io.Writer.Error || error{IncompatibleLanguage};
+
+/// Runs hairball with `given`, whose first item is the name of the program. The result is
+/// the exit status.
+pub fn run(context: *const Context, given: []const [:0]const u8) Error!u8 {
+    switch (try arguments.parse(context.arena, given)) {
+        .help => try context.out.writeAll(arguments.help),
+        .version => try context.out.print("hairball {s}\n", .{build_options.version}),
+        .usage_error => |message| {
+            try context.err.print("hairball: {s}\n\n{s}", .{ message, arguments.help });
+            return constants.exit_failure;
+        },
+        .run => |options| return score_paths(context, &options),
+    }
+    return constants.exit_ok;
+}
+
+fn score_paths(context: *const Context, options: *const arguments.Options) Error!u8 {
+    var logger: Logger = undefined;
+    logger.init(.{ .writer = context.err }, &.{
+        .prefix = "hairball",
+        .level = if (options.verbose) .info else .warn,
+        .color_profile = context.color,
+    });
+
+    const collected = try files.collect(context.arena, context.io, context.cwd, options.paths);
+    for (collected.failures) |failure| {
+        logger.err(&.{}, "cannot read the path", .{ .path = failure.path, .cause = @errorName(failure.cause) });
+    }
+
+    var engine = try score.Engine.init(context.gpa);
+    defer engine.deinit();
+    var scores: std.ArrayList(score.FileScore) = .empty;
+    var failures = collected.failures.len;
+    for (collected.paths) |path| {
+        const file_score = score_file(context, &engine, path) catch |cause| switch (cause) {
+            error.OutOfMemory => return error.OutOfMemory,
+            else => {
+                logger.err(&.{}, "cannot score the file", .{ .path = path, .cause = @errorName(cause) });
+                failures += 1;
+                continue;
+            },
+        };
+        logger.info(&.{}, "scored", .{ .path = path, .score = file_score.score });
+        if (file_score.unparsed.len != 0) {
+            logger.warn(&.{}, "part of the file was not parsed", .{ .path = path, .regions = file_score.unparsed.len });
+        }
+        try scores.append(context.arena, file_score);
+    }
+
+    const report_options: report.Options = .{
+        .all = options.all,
+        .top = options.top,
+        .unit_limit = options.unit_limit,
+        .container_limit = options.container_limit,
+    };
+    try write_report(context, options.format, scores.items, report_options);
+    return exit_status(report.summarize(scores.items, report_options), failures, options.strict);
+}
+
+fn score_file(context: *const Context, engine: *score.Engine, path: []const u8) !score.FileScore {
+    const source = try context.cwd.readFileAlloc(context.io, path, context.gpa, .limited(constants.source_len_max));
+    defer context.gpa.free(source);
+    return engine.score(context.arena, path, source);
+}
+
+fn write_report(
+    context: *const Context,
+    format: arguments.Format,
+    scores: []const score.FileScore,
+    options: report.Options,
+) Error!void {
+    switch (format) {
+        .table => try report.write_table(context.out, context.arena, scores, options),
+        .explain => try report.write_explain(context.out, context.arena, scores, options),
+        .json => try report.write_json(context.out, context.arena, scores, options, build_options.version),
+    }
+}
+
+/// A path that was not read counts more than a score over a limit: the scores are not whole.
+fn exit_status(summary: report.Summary, failures: usize, strict: bool) u8 {
+    if (failures != 0) return constants.exit_failure;
+    if (strict and summary.unparsed_files != 0) return constants.exit_failure;
+    if (summary.units_over_limit != 0 or summary.containers_over_limit != 0) return constants.exit_over_limit;
+    return constants.exit_ok;
+}
+
+test {
+    _ = @import("cli_arguments.zig");
+    _ = @import("cli_files.zig");
+    _ = @import("cli_golden_test.zig");
+}

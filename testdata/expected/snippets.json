@@ -1,0 +1,772 @@
+{
+  "tool": "hairball",
+  "version": "0.1.0",
+  "limits": {
+    "unit": 8,
+    "module": null
+  },
+  "summary": {
+    "files": 15,
+    "containers": 15,
+    "units": 23,
+    "score": 60,
+    "max_unit": 10,
+    "unparsed_files": 0,
+    "units_over_limit": 2,
+    "containers_over_limit": 0
+  },
+  "files": [
+    {
+      "path": "testdata/snippets/01_mux_assign.sv",
+      "score": 1,
+      "unparsed": [],
+      "containers": [
+        {
+          "kind": "module",
+          "name": "mux_assign",
+          "line": 2,
+          "score": 1,
+          "max_unit": 1,
+          "over_limit": false,
+          "units": [
+            {
+              "kind": "assign",
+              "name": "y",
+              "line": 8,
+              "score": 1,
+              "over_limit": false,
+              "increments": [
+                {
+                  "line": 8,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "?:"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "testdata/snippets/02_ternary_chain.sv",
+      "score": 3,
+      "unparsed": [],
+      "containers": [
+        {
+          "kind": "module",
+          "name": "ternary_chain",
+          "line": 2,
+          "score": 3,
+          "max_unit": 3,
+          "over_limit": false,
+          "units": [
+            {
+              "kind": "assign",
+              "name": "y",
+              "line": 12,
+              "score": 3,
+              "over_limit": false,
+              "increments": [
+                {
+                  "line": 12,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "?:"
+                },
+                {
+                  "line": 13,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "?: chain"
+                },
+                {
+                  "line": 14,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "?: chain"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "testdata/snippets/03_ternary_nested.sv",
+      "score": 3,
+      "unparsed": [],
+      "containers": [
+        {
+          "kind": "module",
+          "name": "ternary_nested",
+          "line": 2,
+          "score": 3,
+          "max_unit": 3,
+          "over_limit": false,
+          "units": [
+            {
+              "kind": "assign",
+              "name": "y",
+              "line": 9,
+              "score": 3,
+              "over_limit": false,
+              "increments": [
+                {
+                  "line": 9,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "?:"
+                },
+                {
+                  "line": 9,
+                  "cost": 2,
+                  "nesting": 1,
+                  "what": "?:"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "testdata/snippets/04_counter_reset.sv",
+      "score": 2,
+      "unparsed": [],
+      "containers": [
+        {
+          "kind": "module",
+          "name": "counter_reset",
+          "line": 3,
+          "score": 2,
+          "max_unit": 2,
+          "over_limit": false,
+          "units": [
+            {
+              "kind": "always_ff",
+              "name": "",
+              "line": 10,
+              "score": 2,
+              "over_limit": false,
+              "increments": [
+                {
+                  "line": 11,
+                  "cost": 0,
+                  "nesting": 0,
+                  "what": "reset frame"
+                },
+                {
+                  "line": 14,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "if"
+                },
+                {
+                  "line": 16,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "else if"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "testdata/snippets/05_counter_reset_flat.sv",
+      "score": 2,
+      "unparsed": [],
+      "containers": [
+        {
+          "kind": "module",
+          "name": "counter_reset_flat",
+          "line": 2,
+          "score": 2,
+          "max_unit": 2,
+          "over_limit": false,
+          "units": [
+            {
+              "kind": "always_ff",
+              "name": "",
+              "line": 9,
+              "score": 2,
+              "over_limit": false,
+              "increments": [
+                {
+                  "line": 10,
+                  "cost": 0,
+                  "nesting": 0,
+                  "what": "reset frame"
+                },
+                {
+                  "line": 12,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "else if"
+                },
+                {
+                  "line": 14,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "else if"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "testdata/snippets/06_case_decoder.sv",
+      "score": 1,
+      "unparsed": [],
+      "containers": [
+        {
+          "kind": "module",
+          "name": "case_decoder",
+          "line": 2,
+          "score": 1,
+          "max_unit": 1,
+          "over_limit": false,
+          "units": [
+            {
+              "kind": "always_comb",
+              "name": "",
+              "line": 8,
+              "score": 1,
+              "over_limit": false,
+              "increments": [
+                {
+                  "line": 9,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "case"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "testdata/snippets/07_fsm_next_state.sv",
+      "score": 9,
+      "unparsed": [],
+      "containers": [
+        {
+          "kind": "module",
+          "name": "fsm_next_state",
+          "line": 2,
+          "score": 9,
+          "max_unit": 9,
+          "over_limit": false,
+          "units": [
+            {
+              "kind": "always_comb",
+              "name": "",
+              "line": 14,
+              "score": 9,
+              "over_limit": true,
+              "increments": [
+                {
+                  "line": 16,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "case"
+                },
+                {
+                  "line": 18,
+                  "cost": 2,
+                  "nesting": 1,
+                  "what": "if"
+                },
+                {
+                  "line": 22,
+                  "cost": 2,
+                  "nesting": 1,
+                  "what": "if"
+                },
+                {
+                  "line": 22,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "&&"
+                },
+                {
+                  "line": 24,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "else if"
+                },
+                {
+                  "line": 28,
+                  "cost": 2,
+                  "nesting": 1,
+                  "what": "if"
+                }
+              ]
+            },
+            {
+              "kind": "always_ff",
+              "name": "",
+              "line": 35,
+              "score": 0,
+              "over_limit": false,
+              "increments": [
+                {
+                  "line": 36,
+                  "cost": 0,
+                  "nesting": 0,
+                  "what": "reset frame"
+                }
+              ]
+            },
+            {
+              "kind": "assign",
+              "name": "busy",
+              "line": 42,
+              "score": 0,
+              "over_limit": false,
+              "increments": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "testdata/snippets/08_nested_ifs.sv",
+      "score": 10,
+      "unparsed": [],
+      "containers": [
+        {
+          "kind": "module",
+          "name": "nested_ifs",
+          "line": 2,
+          "score": 10,
+          "max_unit": 10,
+          "over_limit": false,
+          "units": [
+            {
+              "kind": "always_ff",
+              "name": "",
+              "line": 13,
+              "score": 10,
+              "over_limit": true,
+              "increments": [
+                {
+                  "line": 14,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "if"
+                },
+                {
+                  "line": 15,
+                  "cost": 2,
+                  "nesting": 1,
+                  "what": "if"
+                },
+                {
+                  "line": 16,
+                  "cost": 3,
+                  "nesting": 2,
+                  "what": "if"
+                },
+                {
+                  "line": 17,
+                  "cost": 4,
+                  "nesting": 3,
+                  "what": "if"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "testdata/snippets/09_flat_condition.sv",
+      "score": 2,
+      "unparsed": [],
+      "containers": [
+        {
+          "kind": "module",
+          "name": "flat_condition",
+          "line": 2,
+          "score": 2,
+          "max_unit": 1,
+          "over_limit": false,
+          "units": [
+            {
+              "kind": "assign",
+              "name": "do_write",
+              "line": 14,
+              "score": 1,
+              "over_limit": false,
+              "increments": [
+                {
+                  "line": 14,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "&&"
+                }
+              ]
+            },
+            {
+              "kind": "always_ff",
+              "name": "",
+              "line": 16,
+              "score": 1,
+              "over_limit": false,
+              "increments": [
+                {
+                  "line": 17,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "if"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "testdata/snippets/10_for_loop.sv",
+      "score": 4,
+      "unparsed": [],
+      "containers": [
+        {
+          "kind": "module",
+          "name": "for_loop",
+          "line": 2,
+          "score": 4,
+          "max_unit": 4,
+          "over_limit": false,
+          "units": [
+            {
+              "kind": "always_comb",
+              "name": "",
+              "line": 10,
+              "score": 4,
+              "over_limit": false,
+              "increments": [
+                {
+                  "line": 13,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "for"
+                },
+                {
+                  "line": 14,
+                  "cost": 2,
+                  "nesting": 1,
+                  "what": "if"
+                },
+                {
+                  "line": 14,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "&&"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "testdata/snippets/11_generate_if.sv",
+      "score": 4,
+      "unparsed": [],
+      "containers": [
+        {
+          "kind": "module",
+          "name": "generate_if",
+          "line": 2,
+          "score": 4,
+          "max_unit": 2,
+          "over_limit": false,
+          "units": [
+            {
+              "kind": "scope",
+              "name": "",
+              "line": 2,
+              "score": 2,
+              "over_limit": false,
+              "increments": [
+                {
+                  "line": 10,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "generate if"
+                },
+                {
+                  "line": 15,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "generate else"
+                }
+              ]
+            },
+            {
+              "kind": "always_ff",
+              "name": "",
+              "line": 11,
+              "score": 2,
+              "over_limit": false,
+              "increments": [
+                {
+                  "line": 12,
+                  "cost": 2,
+                  "nesting": 1,
+                  "what": "if"
+                }
+              ]
+            },
+            {
+              "kind": "assign",
+              "name": "q",
+              "line": 16,
+              "score": 0,
+              "over_limit": false,
+              "increments": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "testdata/snippets/12_ifdef.sv",
+      "score": 4,
+      "unparsed": [],
+      "containers": [
+        {
+          "kind": "module",
+          "name": "ifdef_gate",
+          "line": 2,
+          "score": 4,
+          "max_unit": 2,
+          "over_limit": false,
+          "units": [
+            {
+              "kind": "scope",
+              "name": "",
+              "line": 2,
+              "score": 2,
+              "over_limit": false,
+              "increments": [
+                {
+                  "line": 7,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "`ifdef"
+                },
+                {
+                  "line": 9,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "`else"
+                }
+              ]
+            },
+            {
+              "kind": "assign",
+              "name": "clk_gated",
+              "line": 8,
+              "score": 0,
+              "over_limit": false,
+              "increments": []
+            },
+            {
+              "kind": "always_latch",
+              "name": "",
+              "line": 11,
+              "score": 2,
+              "over_limit": false,
+              "increments": [
+                {
+                  "line": 12,
+                  "cost": 2,
+                  "nesting": 1,
+                  "what": "if"
+                }
+              ]
+            },
+            {
+              "kind": "assign",
+              "name": "clk_gated",
+              "line": 15,
+              "score": 0,
+              "over_limit": false,
+              "increments": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "testdata/snippets/13_reverse_case.sv",
+      "score": 4,
+      "unparsed": [],
+      "containers": [
+        {
+          "kind": "module",
+          "name": "reverse_case",
+          "line": 2,
+          "score": 4,
+          "max_unit": 4,
+          "over_limit": false,
+          "units": [
+            {
+              "kind": "always_comb",
+              "name": "",
+              "line": 12,
+              "score": 4,
+              "over_limit": false,
+              "increments": [
+                {
+                  "line": 13,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "case"
+                },
+                {
+                  "line": 15,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "case item"
+                },
+                {
+                  "line": 16,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "case item"
+                },
+                {
+                  "line": 17,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "case item"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "testdata/snippets/14_logic_runs.sv",
+      "score": 8,
+      "unparsed": [],
+      "containers": [
+        {
+          "kind": "module",
+          "name": "logic_runs",
+          "line": 2,
+          "score": 8,
+          "max_unit": 8,
+          "over_limit": false,
+          "units": [
+            {
+              "kind": "always_comb",
+              "name": "",
+              "line": 11,
+              "score": 8,
+              "over_limit": false,
+              "increments": [
+                {
+                  "line": 15,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "if"
+                },
+                {
+                  "line": 15,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "&&"
+                },
+                {
+                  "line": 17,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "if"
+                },
+                {
+                  "line": 17,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "&&"
+                },
+                {
+                  "line": 17,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "||"
+                },
+                {
+                  "line": 19,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "if"
+                },
+                {
+                  "line": 19,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "&"
+                },
+                {
+                  "line": 19,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "|"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "testdata/snippets/15_task_loop.sv",
+      "score": 3,
+      "unparsed": [],
+      "containers": [
+        {
+          "kind": "module",
+          "name": "task_loop",
+          "line": 2,
+          "score": 3,
+          "max_unit": 3,
+          "over_limit": false,
+          "units": [
+            {
+              "kind": "task",
+              "name": "wait_for_ack",
+              "line": 8,
+              "score": 3,
+              "over_limit": false,
+              "increments": [
+                {
+                  "line": 10,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "repeat"
+                },
+                {
+                  "line": 12,
+                  "cost": 2,
+                  "nesting": 1,
+                  "what": "if"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

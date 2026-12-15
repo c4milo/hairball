@@ -1,0 +1,206 @@
+// SPDX-License-Identifier: Apache-2.0
+
+//! Reads the arguments of the command line.
+const std = @import("std");
+const constants = @import("constants.zig");
+
+const Allocator = std.mem.Allocator;
+
+pub const Format = enum { table, explain, json };
+
+pub const Options = struct {
+    /// The files and the folders to score, as given.
+    paths: []const []const u8 = &.{},
+    unit_limit: ?u32 = null,
+    container_limit: ?u32 = null,
+    top: ?u32 = null,
+    format: Format = .table,
+    all: bool = false,
+    strict: bool = false,
+    verbose: bool = false,
+};
+
+pub const Parsed = union(enum) {
+    run: Options,
+    help,
+    version,
+    /// What is wrong with the arguments, for the person who typed them.
+    usage_error: []const u8,
+};
+
+pub const help =
+    \\hairball scores how hard Verilog and SystemVerilog code is to follow.
+    \\
+    \\Usage: hairball [options] <file or folder>...
+    \\
+    \\A folder is searched for files that end in .v, .sv, .vh or .svh.
+    \\
+    \\Options:
+    \\  --threshold N         exit with status 1 when a unit scores more than N
+    \\  --module-threshold N  exit with status 1 when a module scores more than N
+    \\  --top N               list the N units with the highest scores
+    \\  --all                 list the units and modules that score 0 too
+    \\  --explain             list each increment of each score
+    \\  --json                write the report as JSON
+    \\  --strict              exit with status 2 when part of a file was not parsed
+    \\  --verbose             log each file as it is scored
+    \\  --version             print the version
+    \\  -h, --help            print this text
+    \\
+    \\Exit status: 0 when all is well, 1 when a score is over a limit, 2 for a wrong
+    \\argument or a file that could not be read.
+    \\
+;
+
+const Flag = enum { threshold, module_threshold, top, all, explain, json, strict, verbose, version, help };
+
+const flag_by_name: std.StaticStringMap(Flag) = .initComptime(.{
+    .{ "--threshold", .threshold },
+    .{ "--module-threshold", .module_threshold },
+    .{ "--top", .top },
+    .{ "--all", .all },
+    .{ "--explain", .explain },
+    .{ "--json", .json },
+    .{ "--strict", .strict },
+    .{ "--verbose", .verbose },
+    .{ "--version", .version },
+    .{ "--help", .help },
+    .{ "-h", .help },
+});
+
+/// One option as typed: `--top` or `--top=5`.
+const Argument = struct {
+    name: []const u8,
+    value: ?[]const u8,
+};
+
+/// The arguments that are not read yet.
+const Rest = struct {
+    given: []const [:0]const u8,
+    index: usize,
+
+    fn next(rest: *Rest) ?[]const u8 {
+        if (rest.index >= rest.given.len) return null;
+        defer rest.index += 1;
+        return rest.given[rest.index];
+    }
+};
+
+/// Reads `given`, whose first item is the name of the program. The result is in `arena`.
+pub fn parse(arena: Allocator, given: []const [:0]const u8) Allocator.Error!Parsed {
+    var options: Options = .{};
+    var paths: std.ArrayList([]const u8) = .empty;
+    var rest: Rest = .{ .given = given, .index = @min(1, given.len) };
+    var only_paths = false;
+    while (rest.next()) |argument| {
+        if (only_paths or !is_option(argument)) {
+            try paths.append(arena, argument);
+        } else if (std.mem.eql(u8, argument, "--")) {
+            only_paths = true;
+        } else if (try option(arena, &options, &rest, argument)) |stop| {
+            return stop;
+        }
+    }
+    if (paths.items.len == 0) return .{ .usage_error = "no file or folder given" };
+    options.paths = paths.items;
+    return .{ .run = options };
+}
+
+/// Whether `argument` is an option. A lone `-` is a path.
+fn is_option(argument: []const u8) bool {
+    return argument.len > 1 and argument[0] == '-';
+}
+
+/// Applies one option to `options`. The result is null when the caller is to read on.
+fn option(arena: Allocator, options: *Options, rest: *Rest, argument: []const u8) Allocator.Error!?Parsed {
+    const parts = split(argument);
+    const flag = flag_by_name.get(parts.name) orelse {
+        return try usage_error(arena, "unknown option {s}", .{parts.name});
+    };
+    switch (flag) {
+        .threshold => return number(arena, &options.unit_limit, rest, parts),
+        .module_threshold => return number(arena, &options.container_limit, rest, parts),
+        .top => return number(arena, &options.top, rest, parts),
+        else => {},
+    }
+    if (parts.value != null) return try usage_error(arena, "option {s} takes no value", .{parts.name});
+    switch (flag) {
+        .all => options.all = true,
+        .explain => options.format = .explain,
+        .json => options.format = .json,
+        .strict => options.strict = true,
+        .verbose => options.verbose = true,
+        .version => return .version,
+        .help => return .help,
+        .threshold, .module_threshold, .top => unreachable,
+    }
+    return null;
+}
+
+fn split(argument: []const u8) Argument {
+    const cut = std.mem.indexOfScalar(u8, argument, '=') orelse return .{ .name = argument, .value = null };
+    return .{ .name = argument[0..cut], .value = argument[cut + 1 ..] };
+}
+
+/// Reads the number of an option into `target`, from `--name=5` or from the next argument.
+fn number(arena: Allocator, target: *?u32, rest: *Rest, parts: Argument) Allocator.Error!?Parsed {
+    const text = parts.value orelse rest.next() orelse {
+        return try usage_error(arena, "option {s} needs a number", .{parts.name});
+    };
+    target.* = std.fmt.parseInt(u32, text, constants.decimal) catch {
+        return try usage_error(arena, "option {s} needs a whole number, and got '{s}'", .{ parts.name, text });
+    };
+    return null;
+}
+
+fn usage_error(arena: Allocator, comptime format: []const u8, values: anytype) Allocator.Error!Parsed {
+    return .{ .usage_error = try std.fmt.allocPrint(arena, format, values) };
+}
+
+const testing = std.testing;
+
+test "paths and options in any order" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const parsed = try parse(arena_state.allocator(), &.{ "hairball", "rtl", "--threshold", "15", "--json", "a.sv", "--top=3" });
+    const options = parsed.run;
+    try testing.expectEqual(@as(usize, 2), options.paths.len);
+    try testing.expectEqualStrings("rtl", options.paths[0]);
+    try testing.expectEqualStrings("a.sv", options.paths[1]);
+    try testing.expectEqual(@as(?u32, 15), options.unit_limit);
+    try testing.expectEqual(@as(?u32, 3), options.top);
+    try testing.expectEqual(Format.json, options.format);
+}
+
+test "after two dashes each argument is a path" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const parsed = try parse(arena_state.allocator(), &.{ "hairball", "--", "--json" });
+    try testing.expectEqualStrings("--json", parsed.run.paths[0]);
+    try testing.expectEqual(Format.table, parsed.run.format);
+}
+
+test "help and version stop the reading" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    try testing.expect(try parse(arena, &.{ "hairball", "-h" }) == .help);
+    try testing.expect(try parse(arena, &.{ "hairball", "--version", "a.sv" }) == .version);
+}
+
+test "wrong arguments name what is wrong" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const cases = [_]struct { given: []const [:0]const u8, message: []const u8 }{
+        .{ .given = &.{"hairball"}, .message = "no file or folder given" },
+        .{ .given = &.{ "hairball", "--color" }, .message = "unknown option --color" },
+        .{ .given = &.{ "hairball", "--threshold" }, .message = "option --threshold needs a number" },
+        .{ .given = &.{ "hairball", "--top", "many" }, .message = "option --top needs a whole number, and got 'many'" },
+        .{ .given = &.{ "hairball", "--json=yes", "a.sv" }, .message = "option --json takes no value" },
+    };
+    for (cases) |case| {
+        const parsed = try parse(arena, case.given);
+        try testing.expectEqualStrings(case.message, parsed.usage_error);
+    }
+}

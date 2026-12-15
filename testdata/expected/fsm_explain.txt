@@ -1,0 +1,13 @@
+testdata/snippets/07_fsm_next_state.sv  score 9
+  module fsm_next_state  line 2  score 9
+    always_comb  line 14  score 9
+      line 16  +1  case
+      line 18  +2  if  (nesting 1)
+      line 22  +2  if  (nesting 1)
+      line 22  +1  &&
+      line 24  +1  else if
+      line 28  +2  if  (nesting 1)
+    always_ff  line 35  score 0
+      line 36  +0  reset frame
+    assign busy  line 42  score 0
+

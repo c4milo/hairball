@@ -1,0 +1,6 @@
+testdata/broken/unparsed_region.sv  score 1
+  not parsed: lines 15 to 15
+  module unparsed_region  line 6  score 1
+    assign y  line 12  score 1
+      line 12  +1  ?:
+
