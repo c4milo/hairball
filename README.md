@@ -455,6 +455,8 @@ This runs everything a change has to pass:
 - The lint and the cognitive complexity limit of [pepegrillo](https://github.com/c4milo/pepegrillo) over hairball's own Zig code. A function scores 15 or less, a file holds 500 lines or less, a number over 1 has a name, and a module imports another by its name. `tools/lint.zig` holds the rules and their settings.
 - The format check, `zig fmt`.
 
+CI runs the same command on Linux (x86-64 and aarch64) and on macOS (arm64), for each push to `main` and each pull request, once for the debug build and once with `-Drelease`. `.github/workflows/ci.yml` holds the steps, and `tools/install_zig.sh` installs the pinned Zig release there.
+
 Commit messages are [Conventional Commits](https://www.conventionalcommits.org): `type(scope): description`, for example `feat(score): count generate loops`. `zig build lint-commits` checks the commits of a branch, and `zig build hooks` installs a pre-push hook that does the same. `tools/commit_lint.zig` lists the scopes.
 
 ### Keep the example and the demo in step
@@ -483,7 +485,7 @@ npx hyperframes@0.9.52 render docs/demo --format gif --fps 15 -o docs/demo/hairb
 | `testdata/snippets/` | the 15 examples of `docs/metric.md`, written for this project |
 | `testdata/limits/` | a file with one unit at the default limit and one unit over it |
 | `testdata/expected/` | the stored expected results |
-| `tools/` | hairball's settings for pepegrillo's lint, complexity score and commit linter |
+| `tools/` | hairball's settings for pepegrillo's lint, complexity score and commit linter, and the script that installs Zig in CI |
 
 ## Credits and license
 
