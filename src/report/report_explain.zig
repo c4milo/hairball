@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! The report of `--explain`: each file, each container, each unit and each increment, in the
-//! order of the file. It shows where each point of a score comes from.
+//! order of the file. It shows where each point of a score comes from, and marks each score
+//! that is over its limit, so that an exit status of 1 has its reason on the page.
 const std = @import("std");
 const score = @import("score");
 const report = @import("report.zig");
@@ -20,9 +21,10 @@ fn write_file(writer: *Writer, arena: Allocator, file: *const score.FileScore, o
     }
     for (file.containers) |*container| {
         if (container.score == 0 and !options.all) continue;
-        try writer.print("  {s}  line {d}  score {d}\n", .{
+        try writer.print("  {s}  line {d}  score {d}", .{
             try report.container_label(arena, container), container.line, container.score,
         });
+        try write_limit_mark(writer, container.score, options.container_limit);
         for (container.units) |*unit| try write_unit(writer, arena, unit, container, options);
     }
     try writer.writeByte('\n');
@@ -36,10 +38,17 @@ fn write_unit(
     options: report.Options,
 ) report.Error!void {
     if (unit.score == 0 and !options.all) return;
-    try writer.print("    {s}  line {d}  score {d}\n", .{
+    try writer.print("    {s}  line {d}  score {d}", .{
         try report.unit_label(arena, unit, container), unit.line, unit.score,
     });
+    try write_limit_mark(writer, unit.score, options.unit_limit);
     for (unit.increments) |increment| try write_increment(writer, increment);
+}
+
+/// Ends the line of a score, with a mark when the score is over `limit`.
+fn write_limit_mark(writer: *Writer, value: u32, limit: ?u32) Writer.Error!void {
+    if (report.is_over(value, limit)) try writer.print("  (over the limit of {d})", .{limit.?});
+    try writer.writeByte('\n');
 }
 
 fn write_increment(writer: *Writer, increment: score.Increment) Writer.Error!void {

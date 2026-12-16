@@ -97,6 +97,26 @@ test "the explain report lists each increment" {
     , output.written());
 }
 
+test "the explain report marks each score over its limit" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    var output: std.Io.Writer.Allocating = .init(testing.allocator);
+    defer output.deinit();
+    const options: report.Options = .{ .unit_limit = 2, .container_limit = 3 };
+    try report.write_explain(&output.writer, arena_state.allocator(), &files, options);
+    try testing.expectEqualStrings(
+        \\rtl/decoder.sv  score 4
+        \\  module decoder  line 1  score 4  (over the limit of 3)
+        \\    always_comb p_decode  line 3  score 3  (over the limit of 2)
+        \\      line 4  +1  if
+        \\      line 5  +2  case  (nesting 1)
+        \\    module scope  line 1  score 1
+        \\      line 11  +1  generate if
+        \\
+        \\
+    , output.written());
+}
+
 test "the JSON report parses and holds the limits" {
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
