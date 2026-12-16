@@ -483,7 +483,7 @@ endtask
 
 ## 8. Worked examples: open-source designs
 
-These are the results of `hairball` on four open-source designs, run on 2026-12-16. No file of these designs is part of this repository.
+These are the results of `hairball` 0.1.1 on four open-source designs, run on 2026-12-16. No file of these designs is part of this repository.
 
 Release 0.1.0 scores four testbench files of PicoRV32 higher than these tables do. Each of them has an `` `ifdef `` in the middle of a port list or a parameter list. Release 0.1.0 lost count of the open `` `ifdef `` there, so the rest of the file was one level too deep.
 

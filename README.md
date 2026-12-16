@@ -13,11 +13,15 @@ Use it to:
 - see which lines make a block hard to follow
 
 > [!NOTE]
-> hairball is a prototype, version 0.1.0. The scoring rules are stable and tested. The command line may still change.
+> hairball is a prototype, version 0.1.1. The scoring rules are stable and tested. The command line may still change.
 
 ## Quick start
 
-You need [Zig](https://ziglang.org/download/) 0.16. hairball is developed and tested on macOS. Other systems are untested.
+Each [release](https://github.com/c4milo/hairball/releases) has the program for Linux and macOS, on x86-64 and aarch64: `hairball-v<version>-<arch>-<os>.tar.gz`, with the SHA-256 of each archive in `SHA256SUMS`. The Linux programs are static, so they need no library of the system. Unpack the archive and copy `hairball` to a folder on your `PATH`.
+
+The macOS programs are not notarized. macOS refuses to run one that a browser downloaded until you clear its quarantine flag with `xattr -d com.apple.quarantine hairball`. A download with `curl` has no such flag.
+
+To build hairball yourself you need [Zig](https://ziglang.org/download/) 0.16. CI builds and tests it on Linux and macOS.
 
 ```bash
 zig build -Drelease
@@ -351,7 +355,7 @@ hairball --json testdata/snippets/01_mux_assign.sv
 ```json
 {
   "tool": "hairball",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "limits": {
     "unit": 15,
     "module": null
