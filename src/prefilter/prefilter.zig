@@ -169,6 +169,27 @@ test "directives and definitions stay as written" {
     try expect_blanked(source, source);
 }
 
+test "a macro call in a definition that goes on after a backslash stays as written" {
+    const source = "`define OPEN \\\n  `CALL(\nassign x = a;\n`define CLOSE )\n";
+    try expect_blanked(source, source);
+}
+
+test "a directive before a parenthesis is no macro call" {
+    const source = "`ifdef FIRST\n(a && b)\n`else (c || d)\n`endif\n";
+    try expect_blanked(source, source);
+}
+
+test "spaces and tabs before the parenthesis are part of the call" {
+    try expect_blanked("`CHECK (a && b)\n", "`CHECK (      )\n");
+    try expect_blanked("`CHECK \t(a && b)\n", "`CHECK \t(      )\n");
+    // A line break ends the macro: the parenthesis on the next line opens no call.
+    try expect_blanked("`WIDTH\n(a && b)\n", "`WIDTH\n(a && b)\n");
+}
+
+test "a dollar sign is part of a macro name" {
+    try expect_blanked("`CHECK$ONE(a && b)\n", "`CHECK$ONE(      )\n");
+}
+
 test "a call that never closes stays as written" {
     try expect_blanked("`BROKEN(a, b", "`BROKEN(a, b");
     try expect_blanked("`BROKEN(\"a", "`BROKEN(\"a");
