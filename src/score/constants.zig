@@ -14,7 +14,8 @@ pub const tree_depth_max = 8192;
 pub const frame_len_max = 4096;
 
 /// The bytes of the stack that the walk of the deepest tree may take: 32 MiB. build.zig gives
-/// the program and the tests a stack of this size.
+/// the program and the tests a stack of this size. On macOS the linker sets it. On Linux the
+/// program raises its own stack limit to it when it starts, up to the hard limit of the shell.
 pub const stack_len = tree_depth_max * frame_len_max;
 
 /// The most bytes of a name that a unit or a container keeps. A longer name is cut and ends
