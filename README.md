@@ -439,7 +439,8 @@ A low score says that a unit has few branches to hold in mind. It says nothing a
 - **Bit widths and types.** hairball reads syntax and does not compile the design. So it cannot tell a one-bit flag from a 32-bit mask, and `&` and `|` count only where a condition is expected.
 - **Which configuration you build.** Every branch of an `` `ifdef `` and of a `generate` is scored, even branches that are never built together.
 - **Macros.** A macro call is free. Its body and its arguments are not scored.
-- **Assertions, properties, covergroups and constraints.** They score 0 in this version.
+- **Assertions, properties, covergroups, constraints and `randsequence`.** They score 0 in this version.
+- **`specify` blocks, `clocking` blocks and `primitive` tables.** They score 0. They are tables and lists, with no flow to follow.
 - **Names, comments and layout.** Bad names make any score look better than the code reads.
 - **Size.** A long block with no branches scores low.
 

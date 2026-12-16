@@ -170,7 +170,15 @@ The tool scores every branch of an `` `ifdef ``. It does not pick one configurat
 
 Assertions (`assert`, `assume`, `cover`), properties, sequences, covergroups and constraint blocks score 0. They are separate small languages with their own kinds of difficulty. An `if` inside a property or a constraint is not counted. This is a known gap.
 
-`randcase` is not charged either. The statements inside it are scored as usual.
+`randcase` is not charged either. The statements inside it are scored as usual. `randsequence` scores 0, and so do the statements inside it. This is a gap of the same kind.
+
+`specify` blocks, `clocking` blocks and `primitive` tables score 0 as well. This is a decision (V7), and no change is planned.
+
+- A `specify` block is a table of delays and timing checks. The `if` in front of a path selects the rows that apply. It cannot nest, and no statement runs under it.
+- A `clocking` block is a list of signals, with the moments to read and to drive them.
+- A `primitive` is a truth table.
+
+Nothing inside them is charged. That includes an `&&` or a `? :` that costs a point elsewhere, for example in the value of a `specparam`. An `` `ifdef `` around one of these blocks is charged as usual (4.6).
 
 ## 5. Units and roll-up
 
@@ -575,6 +583,7 @@ Each row is a decision for the project owner. Sections 4 to 7 assume the recomme
 | V4 | How is `case (1'b1)` charged? | (a) Like an `if` / `else if` chain, +1 per item. (b) +1 like any `case`. | (a). Each item is a free-form condition, which is the exact reason Sonar gives for charging `else if` chains more than `switch`. | Decided 2026-12-15: (a) |
 | V5 | Does `generate` and `` `ifdef `` depth carry into the blocks inside? | (a) Yes, as Sonar does for `#if`. (b) No. They are charged at module scope only and blocks always start at level 0. | (a). It follows the paper. The price is that the same block scores more when it sits inside a `generate`. | Decided 2026-12-15: (a) |
 | V6 | Is a `? :` in a constant expression charged, such as the value of a `localparam`? | (a) Yes, like any other `? :`. (b) No, a choice between parameter values is free. | (a). The metric already charges choices that are settled when the design is built, such as a generate `if`, and it charges an `&&` in the same expression. Under (b) an 8-way chain costs 0 in a `localparam` and 7 in an `assign`. The price is that a module with many derived parameters scores more. | Decided 2026-12-16: (a). Releases 0.1.0 and 0.1.1 did not charge it |
+| V7 | Are `specify` blocks, `clocking` blocks and `primitive` tables scored? | (a) No, they score 0. (b) Yes: a path with an `if` is charged like an `if`, `ifnone` like an `else`, a `&&&` condition +1, and logical operators and `? :` as elsewhere. (c) Only logical operators and `? :` in them. | (a). A `specify` block is a table. In the cell models that ship with Yosys 0.72 (ISC license), about 1,000 blocks hold about 30,700 statements, and under 1 in 100 of them is a path with an `if`. That `if` selects rows. It cannot nest, and no statement runs under it. A `clocking` block is a list of signals and a `primitive` is a truth table. Under (b) the score of a cell library would count the rows of its delay tables. Under (c) the `&&` in `if (a && b) (x => y) = 1;` costs 1 and the `if` costs 0. The price of (a) is that a `? :` costs 1 in a `localparam` (V6) and 0 in a `specparam`. | Decided 2026-12-16: (a). This is what releases 0.1.0 and 0.1.1 do |
 | R1 | How do units roll up to a module? | (a) Plain sum, with the unit count and highest unit shown next to it. (b) Sum plus a cost per block. | (a). A cost per block would push people toward fewer, larger blocks. | Decided 2026-12-15: (a) |
 | H1 | Do hardware extras add points: a signal assigned in many branches, mixed `=` and `<=`, number of states? | (a) No. (b) Yes, some of them. | (a) for the score. Any of them can become a separate column later if real designs show a need. | Decided 2026-12-15: (a) |
 | T1 | Does the tool ship with a default threshold? | (a) No default until the tool has run on real designs and the spread of scores is known. (b) A fixed number from day one. | (a). The paper gives no number. Sonar's own rule has a default for software, but I could not load the rule page on 2026-12-15 to confirm the value, so it is not quoted here. | Decided 2026-12-15: (a), and after the run of section 8 the default is 15 for a unit. The container total has no default |
@@ -588,7 +597,8 @@ Each row is a decision for the project owner. Sections 4 to 7 assume the recomme
 - **One configuration.** Every `` `ifdef `` branch and every `generate` branch is scored, even branches that are never built together.
 - **What is inside macros.** A macro call is free, and its body is not scored. The arguments of a macro call are not scored either, since the tool cannot know what the macro does with them.
 - **Code that needs the preprocessor to make sense.** The tool reads the file as written. Where a macro or an `` `ifdef `` breaks the syntax, the tool reports the lines as not parsed and gives them no score. Section 8 lists the cases found so far.
-- **Assertions, properties, covergroups and constraints.** See 4.7.
+- **Assertions, properties, covergroups, constraints and `randsequence`.** See 4.7.
+- **`specify` blocks, `clocking` blocks and `primitive` tables.** See 4.7.
 - **Names, comments and layout.** Bad names make any score optimistic.
 - **Size.** A long flat block scores low. Length is a different number.
 

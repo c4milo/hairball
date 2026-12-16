@@ -426,7 +426,7 @@ test "assertions, properties and constraints are not scored (section 4.7)" {
     });
 }
 
-test "specify blocks and clocking blocks are not scored" {
+test "specify, clocking, primitive and randsequence are not scored (section 4.7)" {
     try expect_cases(&.{
         .{ .name = "specify block", .score = 0, .source =
         \\module timed(input logic a, b, en, clk, output logic y);
@@ -447,6 +447,33 @@ test "specify blocks and clocking blocks are not scored" {
         \\    input ok = a && b || y;
         \\    output y;
         \\  endclocking
+        \\endmodule
+        \\
+        },
+        // A `?` in the table stands for any value. It is not the `? :` operator.
+        .{ .name = "primitive table", .score = 0, .source =
+        \\primitive mux2(output y, input a, b, s);
+        \\  table
+        \\    0 ? 0 : 0;
+        \\    1 ? 0 : 1;
+        \\    ? 0 1 : 0;
+        \\    ? 1 1 : 1;
+        \\  endtable
+        \\endprimitive
+        \\
+        },
+        .{ .name = "randsequence, with the statements inside it", .score = 0, .source =
+        \\module gen(input logic mode);
+        \\  int count;
+        \\  initial begin
+        \\    randsequence (main)
+        \\      main : first second;
+        \\      first : if (mode) add else sub;
+        \\      second : repeat (3) add;
+        \\      add : { count = count + 1; };
+        \\      sub : { if (count > 0 && mode) count = count - 1; };
+        \\    endsequence
+        \\  end
         \\endmodule
         \\
         },
