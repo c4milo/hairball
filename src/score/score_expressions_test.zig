@@ -15,6 +15,14 @@ test "the conditional operator" {
         .{ .name = "in an if", .score = 3, .source = "if (a) x = b ? c : d;" },
         .{ .name = "two in one statement", .score = 2, .source = "x = (a ? b : c) + (d ? e : f);" },
         .{ .name = "in a call argument", .score = 1, .source = "x = f(a ? b : c);" },
+        // The false side is one level deeper for what is no link of the chain.
+        .{
+            .name = "in a concatenation on the false side",
+            .score = 3,
+            .source = "x = a ? {1'b0, b} : {1'b1, (c ? d : e)};",
+        },
+        // A link of a chain costs 1 at each level.
+        .{ .name = "a chain in an if", .score = 4, .source = "if (a) x = b ? c : d ? e : f;" },
     });
 }
 
@@ -48,6 +56,9 @@ test "& and | count only in a condition (V3)" {
         .{ .name = "in the sides of ?:", .score = 1, .source = "x = a ? (b & c) : (d | e);" },
         .{ .name = "in the body of an if", .score = 1, .source = "if (a) x = b & c;" },
         .{ .name = "in a loop test", .score = 2, .source = "for (int i = 0; (i < 4) & run; i++) x[i] = 0;" },
+        .{ .name = "in the test of while", .score = 2, .source = "while (a & b) x = 1;" },
+        .{ .name = "in the test of do while", .score = 2, .source = "do x = 1; while (a & b);" },
+        .{ .name = "in the count of a repeat", .score = 1, .source = "repeat (a & b) x = 1;" },
         .{ .name = "in an else if", .score = 3, .source = "if (a) x = 1; else if (b | c) x = 2;" },
         .{ .name = "in a side of ?: in a condition", .score = 2, .source = "if (a ? (b | c) : d) x = 1;" },
         .{ .name = "in a call argument in a condition", .score = 1, .source = "if (f(a & b)) x = 1;" },

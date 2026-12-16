@@ -91,6 +91,40 @@ test "the depth of an ifdef carries into the units (V5)" {
         \\endmodule
         \\
         },
+        // Code with no score takes no charge for its `ifdef`, and the depth still follows it.
+        .{ .name = "an ifdef in a covergroup", .score = 3, .source =
+        \\module d(input logic clk, a, b, output logic y);
+        \\`ifdef FORMAL
+        \\  covergroup cg @(posedge clk);
+        \\`ifdef STRICT
+        \\    coverpoint a;
+        \\`endif
+        \\    coverpoint b;
+        \\  endgroup
+        \\  always_comb begin
+        \\    y = 1'b0;
+        \\    if (a) y = b;
+        \\  end
+        \\`endif
+        \\endmodule
+        \\
+        },
+        .{ .name = "an ifdef in an assertion", .score = 3, .source =
+        \\module d(input logic a, b, output logic y);
+        \\  always_comb begin
+        \\    y = 1'b0;
+        \\`ifdef CHECKS
+        \\    assert (a
+        \\`ifdef STRICT
+        \\      && b
+        \\`endif
+        \\    );
+        \\    if (a) y = b;
+        \\`endif
+        \\  end
+        \\endmodule
+        \\
+        },
         .{ .name = "after the endif the depth is back", .score = 2, .source =
         \\module d(input logic a, b, output logic y, z);
         \\`ifdef FAST
@@ -134,6 +168,37 @@ test "an include guard is free" {
         \\`ifndef SYNTHESIS
         \\module d(input logic a, output logic y);
         \\  assign y = a;
+        \\endmodule
+        \\`endif
+        \\
+        },
+        .{ .name = "an ifndef with an else is charged", .score = 6, .source =
+        \\`ifndef PICK_SV
+        \\`define PICK_SV
+        \\module d(input logic a, output logic y);
+        \\  always_comb begin
+        \\    y = 1'b0;
+        \\    if (a) y = 1'b1;
+        \\  end
+        \\endmodule
+        \\`else
+        \\module e(input logic a, output logic y);
+        \\  always_comb begin
+        \\    y = 1'b0;
+        \\    if (a) y = 1'b1;
+        \\  end
+        \\endmodule
+        \\`endif
+        \\
+        },
+        .{ .name = "a define of a longer name makes no guard", .score = 3, .source =
+        \\`ifndef PICK
+        \\`define PICK_OTHER
+        \\module d(input logic a, output logic y);
+        \\  always_comb begin
+        \\    y = 1'b0;
+        \\    if (a) y = 1'b1;
+        \\  end
         \\endmodule
         \\`endif
         \\

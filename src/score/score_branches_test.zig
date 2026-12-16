@@ -15,6 +15,17 @@ test "if, else if and else" {
         .{ .name = "unique if", .score = 2, .source = "unique if (a) x = 1; else if (b) x = 2;" },
         .{ .name = "two ifs in a row", .score = 2, .source = "if (a) x = 1;\nif (b) x = 2;" },
         .{ .name = "three levels", .score = 6, .source = "if (a) begin if (b) begin if (c) x = 1; end end" },
+        // An `else if` costs 1 at each level: it has no nesting penalty.
+        .{
+            .name = "else if in an if",
+            .score = 4,
+            .source = "if (a) begin if (b) x = 1; else if (c) x = 2; end",
+        },
+        .{
+            .name = "else unique if in an if",
+            .score = 4,
+            .source = "if (a) begin if (b) x = 1; else unique if (c) x = 2; end",
+        },
     });
 }
 
@@ -26,6 +37,29 @@ test "case costs 1 for the whole statement" {
         .{ .name = "case inside", .score = 1, .source = "case (s) inside [0:3]: x = 1; default: x = 0; endcase" },
         .{ .name = "if in a case item", .score = 3, .source = "case (s) 2'd0: if (a) x = 1; default: x = 0; endcase" },
         .{ .name = "case in if", .score = 3, .source = "if (a) begin case (s) 2'd0: x = 1; default: x = 0; endcase end" },
+        .{
+            .name = "if in an item of case inside",
+            .score = 3,
+            .source = "case (s) inside [0:3]: if (a) x = 1; default: x = 0; endcase",
+        },
+    });
+    try expect_cases(&.{
+        .{ .name = "if in an item of case matches", .score = 3, .source =
+        \\module m;
+        \\  typedef union tagged { void Invalid; int Valid; } maybe_t;
+        \\  maybe_t v;
+        \\  int s;
+        \\  logic a;
+        \\  always_comb begin
+        \\    s = 0;
+        \\    case (v) matches
+        \\      tagged Invalid: s = 0;
+        \\      tagged Valid .n: if (a) s = n;
+        \\    endcase
+        \\  end
+        \\endmodule
+        \\
+        },
     });
 }
 

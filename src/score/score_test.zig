@@ -210,6 +210,118 @@ test "each kind of container rolls up its own units" {
     try testing.expectEqual(@as(u32, 5), result.score);
 }
 
+test "a program, a checker and an interface class are containers" {
+    var fixture: Fixture = try .init();
+    defer fixture.deinit();
+    const result = try fixture.text(
+        \\program stimulus(input logic clk, a);
+        \\  initial begin
+        \\    if (a) $display("a");
+        \\  end
+        \\endprogram
+        \\
+        \\checker follows(logic clk, a, b);
+        \\  logic seen;
+        \\  always_ff @(posedge clk) begin
+        \\    if (a) seen <= b;
+        \\  end
+        \\endchecker
+        \\
+        \\interface class shape;
+        \\  pure virtual function int area();
+        \\endclass
+        \\
+    );
+    const expected = [_]struct { kind: score.ContainerKind, name: []const u8, score: u32 }{
+        .{ .kind = .program, .name = "stimulus", .score = 1 },
+        .{ .kind = .checker, .name = "follows", .score = 1 },
+        .{ .kind = .class, .name = "shape", .score = 0 },
+    };
+    try testing.expectEqual(expected.len, result.containers.len);
+    for (expected, result.containers) |want, container| {
+        try testing.expectEqual(want.kind, container.kind);
+        try testing.expectEqualStrings(want.name, container.name);
+        try testing.expectEqual(want.score, container.score);
+    }
+    try testing.expectEqual(@as(u32, 2), result.score);
+}
+
+test "a final block and a constructor are units" {
+    var fixture: Fixture = try .init();
+    defer fixture.deinit();
+    const result = try fixture.text(
+        \\module ends(input logic a);
+        \\  final begin
+        \\    if (a) $display("a");
+        \\  end
+        \\endmodule
+        \\
+        \\class counter;
+        \\  int value;
+        \\  function new(int start);
+        \\    if (start > 0) value = start;
+        \\    else value = 1;
+        \\  endfunction
+        \\endclass
+        \\
+    );
+    try testing.expectEqual(@as(usize, 2), result.containers.len);
+    const final_units = result.containers[0].units;
+    try testing.expectEqual(@as(usize, 1), final_units.len);
+    try testing.expectEqual(score.UnitKind.final, final_units[0].kind);
+    try testing.expectEqual(@as(u32, 1), final_units[0].score);
+    const class_units = result.containers[1].units;
+    try testing.expectEqual(@as(usize, 1), class_units.len);
+    try testing.expectEqual(score.UnitKind.function, class_units[0].kind);
+    try testing.expectEqualStrings("new", class_units[0].name);
+    try testing.expectEqual(@as(u32, 2), class_units[0].score);
+}
+
+test "a name keeps its bytes up to the limit, and a longer one is cut" {
+    var fixture: Fixture = try .init();
+    defer fixture.deinit();
+    const longest = "n" ** score.constants.name_len_max;
+    const result = try fixture.text("module names;\n  function logic " ++ longest ++
+        "(logic v);\n    return v;\n  endfunction\n  function logic " ++ longest ++
+        "_more(logic v);\n    return v;\n  endfunction\nendmodule\n");
+    const units = result.containers[0].units;
+    try testing.expectEqual(@as(usize, 2), units.len);
+    try testing.expectEqualStrings(longest, units[0].name);
+    try testing.expectEqualStrings(longest ++ score.constants.name_cut_mark, units[1].name);
+}
+
+test "what is outside each container comes first, and so does the scope of a container" {
+    var fixture: Fixture = try .init();
+    defer fixture.deinit();
+    const result = try fixture.text(
+        \\module first(input logic a, output logic x);
+        \\  assign x = a ? 1'b1 : 1'b0;
+        \\endmodule
+        \\function automatic logic pick(input logic v);
+        \\  if (v) return 0;
+        \\  return 1;
+        \\endfunction
+        \\module last(input logic a, output logic x);
+        \\  assign x = a;
+        \\  if (1) begin : g_on
+        \\    assign x = ~a;
+        \\  end
+        \\endmodule
+        \\
+    );
+    try testing.expectEqual(@as(usize, 3), result.containers.len);
+    // The function is read after the first module, and the report still starts with it.
+    try testing.expectEqual(score.ContainerKind.file, result.containers[0].kind);
+    try testing.expectEqualStrings("first", result.containers[1].name);
+    try testing.expectEqualStrings("last", result.containers[2].name);
+    // The generate `if` is read after the first assignment, and the scope still comes first.
+    const units = result.containers[2].units;
+    try testing.expectEqual(@as(usize, 3), units.len);
+    try testing.expectEqual(score.UnitKind.scope, units[0].kind);
+    try testing.expectEqual(@as(u32, 9), units[1].line);
+    try testing.expectEqual(@as(u32, 11), units[2].line);
+}
+
 test "an increment holds its line, its cost and its nesting" {
     var fixture: Fixture = try .init();
     defer fixture.deinit();
@@ -248,6 +360,42 @@ test "a region that does not parse is reported, and the rest is scored" {
     try testing.expectEqual(@as(?u32, 1), unit_score(result, .assign));
 }
 
+test "a token that is not there is a region with no score" {
+    var fixture: Fixture = try .init();
+    defer fixture.deinit();
+    // The file ends with no `endmodule`.
+    const result = try fixture.text(
+        \\module open(input logic a, output logic y);
+        \\  always_comb begin
+        \\    if (a) y = 1'b1;
+        \\  end
+        \\
+    );
+    try testing.expectEqual(@as(usize, 1), result.unparsed.len);
+    try testing.expectEqual(score.LineRange{ .first = 4, .last = 4 }, result.unparsed[0]);
+    try testing.expectEqual(@as(u32, 1), result.score);
+}
+
+test "regions with no score that touch are one region" {
+    var fixture: Fixture = try .init();
+    defer fixture.deinit();
+    const result = try fixture.text(
+        \\module broken(input logic a, output logic x, y, z);
+        \\  assign x = a +* ;
+        \\  assign y = a +* ;
+        \\  always_comb begin
+        \\    if (a) x = 1'b1;
+        \\  end
+        \\  assign z = a +* ;
+        \\endmodule
+        \\
+    );
+    try testing.expectEqual(@as(usize, 2), result.unparsed.len);
+    try testing.expectEqual(score.LineRange{ .first = 2, .last = 3 }, result.unparsed[0]);
+    try testing.expectEqual(score.LineRange{ .first = 7, .last = 7 }, result.unparsed[1]);
+    try testing.expectEqual(@as(u32, 1), result.score);
+}
+
 test "assertions, properties and constraints are not scored (section 4.7)" {
     try expect_cases(&.{
         .{ .name = "concurrent assertion", .score = 0, .source =
@@ -278,11 +426,39 @@ test "assertions, properties and constraints are not scored (section 4.7)" {
     });
 }
 
+test "specify blocks and clocking blocks are not scored" {
+    try expect_cases(&.{
+        .{ .name = "specify block", .score = 0, .source =
+        \\module timed(input logic a, b, en, clk, output logic y);
+        \\  assign y = a & b;
+        \\  specify
+        \\    specparam t_rise = (a && b) ? 2 : 3;
+        \\    if (en) (a => y) = t_rise;
+        \\    ifnone (b => y) = 1;
+        \\    $setup(a, posedge clk &&& (en && b), 1);
+        \\  endspecify
+        \\endmodule
+        \\
+        },
+        .{ .name = "clocking block", .score = 0, .source =
+        \\module sampled(input logic clk, a, b, output logic y);
+        \\  clocking cb @(posedge clk);
+        \\    default input #1 output #2;
+        \\    input ok = a && b || y;
+        \\    output y;
+        \\  endclocking
+        \\endmodule
+        \\
+        },
+    });
+}
+
 test {
     _ = @import("score_branches_test.zig");
     _ = @import("score_expressions_test.zig");
     _ = @import("score_reset_test.zig");
     _ = @import("score_generate_test.zig");
     _ = @import("score_directives_test.zig");
+    _ = @import("score_inputs_test.zig");
     _ = @import("score_limits_test.zig");
 }

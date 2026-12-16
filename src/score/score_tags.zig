@@ -217,6 +217,55 @@ test "& and | are logical in a condition only" {
     try testing.expectEqual(Logic.none, logic_of("^", true));
 }
 
+extern fn tree_sitter_systemverilog() callconv(.c) *const tree_sitter.Language;
+
+/// The node kinds with no tag that the files beside this one compare by name.
+const kinds_by_name = [_][]const u8{
+    "primary_literal",
+    "simple_identifier",
+    "hierarchical_identifier",
+};
+
+/// The tokens that the files beside this one compare by name, and those of `logic_of` and
+/// `is_negation`.
+const tokens_by_name = [_][]const u8{
+    "if", "else", "for", "case", "?", ":", "(",
+    "&&", "||",   "&",   "|",    "!", "~",
+};
+
+/// The fields that the files beside this one read by name.
+const fields_by_name = [_][]const u8{ "operator", "left", "right", "argument", "name" };
+
+fn expect_kinds(
+    language: *const tree_sitter.Language,
+    kinds: []const []const u8,
+    named: bool,
+) !void {
+    for (kinds) |kind| {
+        errdefer std.debug.print("not in the grammar: {s}\n", .{kind});
+        try testing.expect(language.idForNodeKind(kind, named) != 0);
+    }
+}
+
+// A name that the grammar does not have matches no node, and the walk then skips a rule with
+// no error. This test fails when a new version of the grammar gives a node another name.
+test "each name that the walk compares with is a name of the grammar" {
+    const language = tree_sitter_systemverilog();
+    try expect_kinds(language, tag_by_kind.keys(), true);
+    try expect_kinds(language, &kinds_by_name, true);
+    try expect_kinds(language, directive_by_token.keys(), false);
+    try expect_kinds(language, loop_has_condition.keys(), false);
+    try expect_kinds(language, equality_operators.keys(), false);
+    try expect_kinds(language, &tokens_by_name, false);
+    for (fields_by_name) |field| {
+        errdefer std.debug.print("not in the grammar: {s}\n", .{field});
+        try testing.expect(language.fieldIdForName(field) != 0);
+    }
+    // The check does find a name that is not there.
+    try testing.expectEqual(@as(u16, 0), language.idForNodeKind("no_such_kind", true));
+    try testing.expectEqual(@as(u16, 0), language.fieldIdForName("no_such_field"));
+}
+
 test "the node kinds that the walk reads have a tag" {
     try testing.expectEqual(Tag.always, tag_by_kind.get("always_construct").?);
     try testing.expectEqual(Tag.expression, tag_by_kind.get("constant_expression").?);

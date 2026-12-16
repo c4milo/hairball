@@ -85,6 +85,107 @@ test "generate if, for and case" {
     });
 }
 
+test "generate constructs inside generate constructs" {
+    try expect_cases(&.{
+        // A generate `else if` costs 1 at each level: it has no nesting penalty.
+        .{ .name = "else if in an if", .score = 4, .source =
+        \\module g #(parameter A = 1, B = 0, C = 1) (input logic a, output logic y);
+        \\  if (A) begin : g_a
+        \\    if (B) begin : g_b
+        \\      assign y = a;
+        \\    end else if (C) begin : g_c
+        \\      assign y = ~a;
+        \\    end
+        \\  end
+        \\endmodule
+        \\
+        },
+        .{ .name = "if in an item of a case", .score = 3, .source =
+        \\module g #(parameter MODE = 0, INV = 1) (input logic a, output logic y);
+        \\  case (MODE)
+        \\    0: begin : g_zero
+        \\      if (INV) begin : g_inv
+        \\        assign y = ~a;
+        \\      end
+        \\    end
+        \\    default: begin : g_other
+        \\      assign y = a;
+        \\    end
+        \\  endcase
+        \\endmodule
+        \\
+        },
+        .{ .name = "case in an if", .score = 3, .source =
+        \\module g #(parameter A = 1, MODE = 0) (input logic a, output logic y);
+        \\  if (A) begin : g_a
+        \\    case (MODE)
+        \\      0: begin : g_zero
+        \\        assign y = a;
+        \\      end
+        \\      default: begin : g_other
+        \\        assign y = ~a;
+        \\      end
+        \\    endcase
+        \\  end
+        \\endmodule
+        \\
+        },
+        .{ .name = "if in an else block with no label", .score = 4, .source =
+        \\module g #(parameter A = 1, B = 0) (input logic a, output logic y);
+        \\  if (A) begin
+        \\    assign y = a;
+        \\  end else begin
+        \\    if (B) begin
+        \\      assign y = ~a;
+        \\    end
+        \\  end
+        \\endmodule
+        \\
+        },
+        .{ .name = "if and else if in an else block", .score = 5, .source =
+        \\module g #(parameter A = 1, B = 0, C = 0) (input logic a, output logic y);
+        \\  if (A) begin
+        \\    assign y = a;
+        \\  end else begin
+        \\    if (B) assign y = ~a;
+        \\    else if (C) assign y = 1'b0;
+        \\  end
+        \\endmodule
+        \\
+        },
+    });
+}
+
+test "the tests of generate constructs are conditions (V3)" {
+    try expect_cases(&.{
+        .{ .name = "the test of a for", .score = 2, .source =
+        \\module g #(parameter N = 4, EN = 1) (input logic [N-1:0] a, output logic [N-1:0] y);
+        \\  for (genvar i = 0; (i < N) & EN; i++) begin : g_bit
+        \\    assign y[i] = a[i];
+        \\  end
+        \\endmodule
+        \\
+        },
+        .{ .name = "parentheses in the test of an if", .score = 3, .source =
+        \\module g #(parameter A = 1, B = 0, C = 1) (input logic a, output logic y);
+        \\  if ((A & B) | C) begin : g_on
+        \\    assign y = a;
+        \\  end
+        \\endmodule
+        \\
+        },
+        .{ .name = "an index in the test of an if", .score = 1, .source =
+        \\module g #(parameter A = 1, B = 0, parameter int T [4] = '{0, 1, 2, 3})
+        \\  (input logic a, output logic y);
+        \\  if (T[A & B] == 0) begin : g_on
+        \\    assign y = a;
+        \\  end
+        \\endmodule
+        \\
+        },
+    });
+}
+
 test "the depth of a generate construct carries into the units (V5)" {
     try expect_cases(&.{
         .{ .name = "a block in a generate if", .score = 3, .source =
