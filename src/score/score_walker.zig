@@ -15,6 +15,7 @@ const generate = @import("score_generate.zig");
 const directives = @import("score_directives.zig");
 const result = @import("score_result.zig");
 
+const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const Node = tree_sitter.Node;
 const Tag = tags.Tag;
@@ -23,14 +24,14 @@ const Error = score.Error;
 /// The state of one run of logical operators (section 4.3).
 pub const Run = struct { last: tags.Logic = .none };
 
-/// A message from a node to one node below it. The sender finds the receiver by a look ahead,
-/// and the receiver takes the message when the walk reaches it.
+/// A message from a node to one node below it: "you go on with the chain that I started". The
+/// sender finds the receiver by a look ahead, and the receiver takes the message when the walk
+/// reaches it. The kind of the receiver says which chain it is: an `if` after an `else`, a
+/// `? :` that is the false side of another, or an operand of a run of logical operators, which
+/// gets the `run` to go on with.
 pub const Pending = struct {
     node: Node,
-    what: What,
     run: ?*Run = null,
-
-    pub const What = enum { else_if, ternary_chain, generate_else_if, run };
 };
 
 pub const UnitBuilder = struct {
@@ -62,8 +63,6 @@ pub const Walker = struct {
     tags: []const Tag,
     /// On the node that the walk reads.
     cursor: tree_sitter.TreeCursor,
-    /// Whether the tree holds a region that the parser did not read.
-    has_errors: bool,
 
     containers: std.ArrayList(ContainerBuilder) = .empty,
     /// The containers around the node that the walk reads, outermost first.
@@ -74,9 +73,8 @@ pub const Walker = struct {
 
     /// How many `` `ifdef `` are open at the node that the walk reads.
     directive_depth: u32 = 0,
-    /// The offsets of the `` `ifndef `` and the `` `endif `` of an include guard.
-    guard_open: ?u32 = null,
-    guard_close: ?u32 = null,
+    /// The include guard of the file, when it has one.
+    guard: ?directives.Guard = null,
 
     /// The `if` that is the reset frame of the block that the walk is in (section 4.5).
     frame: ?Node = null,
@@ -89,6 +87,10 @@ pub const Walker = struct {
         try directives.find_include_guard(self);
         self.cursor.reset(root);
         try self.visit(root, 0, false);
+        // The walk closed each container and each unit that it opened.
+        assert(self.open_containers.items.len == 0);
+        assert(self.unit == null);
+        assert(!self.in_continuous_assign);
         return result.finish(self, path);
     }
 
@@ -211,6 +213,9 @@ pub const Walker = struct {
     }
 
     fn charge(self: *Walker, line: u32, cost: u32, nesting: u32, what: []const u8) Allocator.Error!void {
+        // A charge is 1 and its nesting penalty. A note is free.
+        if (cost != 0) assert(cost == 1 + nesting);
+        if (cost == 0) assert(nesting == 0);
         const reference = self.unit orelse try self.scope_unit();
         const unit = self.unit_pointer(reference);
         unit.score += cost;
@@ -257,10 +262,10 @@ pub const Walker = struct {
         return name.items;
     }
 
-    /// Takes the message that waits for `node`, when it is of kind `what`.
-    pub fn take_pending(self: *Walker, node: Node, what: Pending.What) ?Pending {
+    /// Takes the message that waits for `node`.
+    pub fn take_pending(self: *Walker, node: Node) ?Pending {
         const pending = self.pending orelse return null;
-        if (pending.what != what or !pending.node.eql(node)) return null;
+        if (!pending.node.eql(node)) return null;
         self.pending = null;
         return pending;
     }
@@ -281,12 +286,29 @@ pub const Walker = struct {
         while (next) |child| : (next = self.next_child()) try self.visit(child, nesting, in_condition);
     }
 
+    /// Visits each child of the node that the cursor is on. A child with the tag `body` is one
+    /// level deeper and is no condition. Each other child gets `in_condition`.
+    pub fn children_with_body(
+        self: *Walker,
+        nesting: u32,
+        body: Tag,
+        in_condition: bool,
+    ) Error!void {
+        assert(body == .statement or body == .generate_block);
+        var next = self.first_child();
+        while (next) |child| : (next = self.next_child()) {
+            if (self.tag_of(child) == body) {
+                try self.visit(child, nesting + 1, false);
+            } else try self.visit(child, nesting, in_condition);
+        }
+    }
+
     /// Visits `node`, which the cursor is on. `nesting` is the level of the code around it.
     /// `in_condition` says that `node` is the test of a condition, where `&` and `|` count
     /// (section 4.3, V3).
     pub fn visit(self: *Walker, node: Node, nesting: u32, in_condition: bool) Error!void {
         if (node.isError()) return directives.unparsed_region(self, node);
-        if (self.has_errors and node.isMissing()) return self.add_unparsed(node);
+        if (node.isMissing()) return self.add_unparsed(node);
 
         switch (self.tag_of(node)) {
             .comment, .macro_definition => {},
@@ -350,10 +372,27 @@ pub fn line_of(node: Node) u32 {
 /// Whether `node` starts with a `(`, as a parenthesized expression does.
 pub fn is_parenthesized(node: Node) bool {
     const first = node.child(0) orelse return false;
-    return !first.isNamed() and std.mem.eql(u8, first.kind(), "(");
+    return is_token(first, "(");
 }
 
 /// Whether `node` is the token `token`.
 pub fn is_token(node: Node, token: []const u8) bool {
+    assert(token.len != 0);
     return !node.isNamed() and std.mem.eql(u8, node.kind(), token);
+}
+
+/// The first child of `node` that is the token `token`.
+pub fn child_token(node: Node, token: []const u8) ?Node {
+    var index: u32 = 0;
+    while (index < node.childCount()) : (index += 1) {
+        const child = node.child(index) orelse continue;
+        if (is_token(child, token)) return child;
+    }
+    return null;
+}
+
+/// Whether `operator`, the operator node of an expression with one operand, is `!` or `~`.
+pub fn negates(operator: Node) bool {
+    const token = operator.child(0) orelse return false;
+    return tags.is_negation(token.kind());
 }

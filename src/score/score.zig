@@ -113,7 +113,6 @@ pub const Engine = struct {
             .source = source,
             .tags = self.tags,
             .cursor = root.walk(),
-            .has_errors = root.hasError(),
         };
         defer walker.cursor.destroy();
         return walker.run(root, path);

@@ -5,6 +5,7 @@ const std = @import("std");
 const score = @import("score.zig");
 const walk = @import("score_walker.zig");
 
+const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const Walker = walk.Walker;
 
@@ -30,6 +31,8 @@ fn finish_container(arena: Allocator, builder: *const walk.ContainerBuilder) All
     var sum: u32 = 0;
     var max: u32 = 0;
     for (builder.units.items, units) |*from, *unit| {
+        // The score of a unit is the sum of its increments, which `Walker.charge` keeps.
+        assert(from.score == cost_of(from.increments.items));
         unit.* = .{
             .kind = from.kind,
             .name = from.name,
@@ -40,6 +43,7 @@ fn finish_container(arena: Allocator, builder: *const walk.ContainerBuilder) All
         sum += from.score;
         max = @max(max, from.score);
     }
+    assert(max <= sum);
     std.mem.sort(score.Unit, units, {}, unit_before);
     return .{
         .kind = builder.kind,
@@ -49,6 +53,12 @@ fn finish_container(arena: Allocator, builder: *const walk.ContainerBuilder) All
         .max_unit = max,
         .units = units,
     };
+}
+
+fn cost_of(increments: []const score.Increment) u32 {
+    var cost: u32 = 0;
+    for (increments) |increment| cost += increment.cost;
+    return cost;
 }
 
 /// File order. The scope unit has the line of its container, and comes first on that line.

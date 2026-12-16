@@ -66,7 +66,8 @@ fn is_name_start(byte: u8) bool {
     return std.ascii.isAlphabetic(byte) or byte == '_';
 }
 
-fn is_name_byte(byte: u8) bool {
+/// Whether `byte` may be in a Verilog name after its first byte.
+pub fn is_name_byte(byte: u8) bool {
     return std.ascii.isAlphanumeric(byte) or byte == '_' or byte == '$';
 }
 

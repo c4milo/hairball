@@ -45,7 +45,7 @@ pub fn if_statement(walker: *Walker, node: Node, nesting: u32) Error!void {
 
 fn if_mode(walker: *Walker, node: Node) IfMode {
     if (walker.take_frame(node)) return .frame;
-    if (walker.take_pending(node, .else_if) != null) return .chained;
+    if (walker.take_pending(node) != null) return .chained;
     return .normal;
 }
 
@@ -95,7 +95,7 @@ fn if_body(walker: *Walker, state: *IfState, body: Node, nesting: u32) Error!voi
     state.after_else = false;
     if (direct_if(walker, body)) |inner| {
         // An `else` that holds an `if` and nothing else is an `else if`.
-        walker.pending = .{ .node = inner, .what = .else_if };
+        walker.pending = .{ .node = inner };
         return walker.visit(body, nesting, false);
     }
     try walker.flat(state.else_line, "else");
@@ -132,7 +132,8 @@ pub fn case_statement(walker: *Walker, nesting: u32) Error!void {
             .case_item => {
                 if (constant_selector and items != 0) try walker.flat(walk.line_of(child), "case item");
                 items += 1;
-                try case_item(walker, nesting, constant_selector);
+                // With a constant selector, the expression of an item is a condition.
+                try walker.children_with_body(nesting, .statement, constant_selector);
             },
             else => {
                 // `case (x) inside` holds its keyword as a bare token.
@@ -146,17 +147,6 @@ pub fn case_statement(walker: *Walker, nesting: u32) Error!void {
 fn keyword_of(case_keyword: Node) []const u8 {
     const token = case_keyword.child(0) orelse return "case";
     return token.kind();
-}
-
-/// One item of a `case`. Its body is one level deeper. With a constant selector, the
-/// expression of the item is a condition.
-fn case_item(walker: *Walker, nesting: u32, constant_selector: bool) Error!void {
-    var next = walker.first_child();
-    while (next) |part| : (next = walker.next_child()) {
-        if (walker.tag_of(part) == .statement) {
-            try walker.visit(part, nesting + 1, false);
-        } else try walker.visit(part, nesting, constant_selector);
-    }
 }
 
 /// `for`, `foreach`, `while`, `do ... while`, `repeat` and `forever`.
@@ -186,11 +176,7 @@ fn loop_part(walker: *Walker, part: Node, nesting: u32, has_condition: bool) Err
 
 /// 4.4: `fork ... join` is free, and its body is one level deeper.
 pub fn fork(walker: *Walker, nesting: u32) Error!void {
-    var next = walker.first_child();
-    while (next) |child| : (next = walker.next_child()) {
-        const deeper: u32 = @intFromBool(walker.tag_of(child) == .statement);
-        try walker.visit(child, nesting + deeper, false);
-    }
+    try walker.children_with_body(nesting, .statement, false);
 }
 
 /// 4.4: a function or a task that calls itself pays 1, one time.

@@ -8,11 +8,12 @@
 //! order, says how deep each node is.
 const std = @import("std");
 const tree_sitter = @import("tree-sitter");
-const score = @import("score.zig");
+const prefilter = @import("prefilter");
 const tags = @import("score_tags.zig");
 const constants = @import("constants.zig");
 const walk = @import("score_walker.zig");
 
+const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const Node = tree_sitter.Node;
 const Walker = walk.Walker;
@@ -20,7 +21,8 @@ const Walker = walk.Walker;
 /// The bytes between two tokens that are not a comment.
 const white_space = " \t\r\n";
 
-/// The directive that an include guard has after its `` `ifndef ``.
+/// The directive that an include guard starts with, and the one that it has after it.
+const ifndef = "`ifndef";
 const define = "`define";
 
 fn directive_of(node: Node) ?tags.Directive {
@@ -29,25 +31,36 @@ fn directive_of(node: Node) ?tags.Directive {
 }
 
 /// `` `ifdef `` and `` `ifndef ``: +1 and the nesting penalty, and what comes after is one
-/// level deeper, up to the `` `endif ``. `` `elsif `` and `` `else ``: +1.
+/// level deeper, up to the `` `endif ``. `` `elsif `` and `` `else ``: +1. The two directives
+/// of an include guard are free.
 pub fn directive(walker: *Walker, node: Node, nesting: u32) Allocator.Error!void {
     const token = node.child(0) orelse return;
     const what = tags.directive_by_token.get(token.kind()) orelse return;
-    const line = walk.line_of(node);
+    if (is_guard(walker, node)) return;
     switch (what) {
-        .ifdef, .ifndef => {
-            if (walker.guard_open == node.startByte()) return;
-            try walker.structural(line, nesting, token.kind());
-            walker.directive_depth += 1;
-        },
-        .elsif, .@"else" => try walker.flat(line, token.kind()),
-        .endif => close_directive(walker, node),
+        .ifdef, .ifndef => try walker.structural(walk.line_of(node), nesting, token.kind()),
+        .elsif, .@"else" => try walker.flat(walk.line_of(node), token.kind()),
+        .endif => {},
     }
+    // The charge comes first, so an `` `ifdef `` pays for the level that it is in.
+    move_depth(walker, what);
 }
 
-fn close_directive(walker: *Walker, node: Node) void {
-    if (walker.guard_close == node.startByte()) return;
-    walker.directive_depth -|= 1;
+/// Whether `node` is the `` `ifndef `` or the `` `endif `` of the include guard of the file.
+fn is_guard(walker: *const Walker, node: Node) bool {
+    const guard = walker.guard orelse return false;
+    const start = node.startByte();
+    return start == guard.open or start == guard.close;
+}
+
+/// Moves the count of open `` `ifdef `` over one directive that is no part of the guard. An
+/// `` `endif `` with no `` `ifdef `` before it leaves the count at 0.
+fn move_depth(walker: *Walker, what: tags.Directive) void {
+    switch (what) {
+        .ifdef, .ifndef => walker.directive_depth += 1,
+        .elsif, .@"else" => {},
+        .endif => walker.directive_depth -|= 1,
+    }
 }
 
 /// A region that the parser did not read. Nothing in it has a score.
@@ -73,25 +86,30 @@ fn is_directive(walker: *const Walker, node: Node) bool {
 }
 
 fn count_depth(walker: *Walker, node: Node) void {
-    switch (directive_of(node) orelse return) {
-        .ifdef, .ifndef => {
-            if (walker.guard_open != node.startByte()) walker.directive_depth += 1;
-        },
-        .elsif, .@"else" => {},
-        .endif => close_directive(walker, node),
-    }
+    const what = directive_of(node) orelse return;
+    if (is_guard(walker, node)) return;
+    move_depth(walker, what);
 }
 
 /// The `` `ifndef `` and the `` `endif `` of an include guard, by their offsets.
-const Guard = struct { open: u32, close: u32 };
+pub const Guard = struct { open: u32, close: u32 };
 
 /// Finds the include guard of the file, when it has one, before the walk starts.
 pub fn find_include_guard(walker: *Walker) Allocator.Error!void {
+    assert(walker.guard == null);
+    if (!may_open_with_guard(walker.source)) return;
     var all: std.ArrayList(Node) = .empty;
     try collect(walker, &all);
-    const guard = guard_of(walker, all.items) orelse return;
-    walker.guard_open = guard.open;
-    walker.guard_close = guard.close;
+    walker.guard = guard_of(walker, all.items);
+}
+
+/// Whether an `` `ifndef `` is in the comments that `source` starts with, or right after
+/// them. A file with an include guard always passes, and only such a file needs the walk
+/// over its whole tree that looks for the guard.
+fn may_open_with_guard(source: []const u8) bool {
+    const code_start = source.len - skip_trivia(source).len;
+    const head = source[0..@min(source.len, code_start + ifndef.len)];
+    return std.mem.indexOf(u8, head, ifndef) != null;
 }
 
 /// Each conditional directive under the node that the cursor is on, in file order.
@@ -114,6 +132,7 @@ fn guard_of(walker: *const Walker, all: []const Node) ?Guard {
     if (!closes_at_last(all)) return null;
     if (!wraps_file(walker, first, last)) return null;
     if (!defines_own_name(walker, first)) return null;
+    assert(first.startByte() < last.startByte());
     return .{ .open = first.startByte(), .close = last.startByte() };
 }
 
@@ -151,11 +170,7 @@ fn defines_own_name(walker: *const Walker, ifndef_node: Node) bool {
     if (!std.mem.startsWith(u8, after, define)) return false;
     const defined = std.mem.trimStart(u8, after[define.len..], " \t");
     if (!std.mem.startsWith(u8, defined, name)) return false;
-    return defined.len == name.len or !is_name_byte(defined[name.len]);
-}
-
-fn is_name_byte(byte: u8) bool {
-    return std.ascii.isAlphanumeric(byte) or byte == '_' or byte == '$';
+    return defined.len == name.len or !prefilter.is_name_byte(defined[name.len]);
 }
 
 /// `text` without the white space and the comments that it starts with.
@@ -188,4 +203,15 @@ test "skip_trivia stops at the first code" {
     try testing.expectEqualStrings("", skip_trivia("  // a comment and nothing else"));
     try testing.expectEqualStrings("", skip_trivia(" /* a comment that never ends"));
     try testing.expectEqualStrings("x // y", skip_trivia("\n\tx // y"));
+}
+
+test "may_open_with_guard passes each file that starts with an ifndef" {
+    try testing.expect(may_open_with_guard("`ifndef X\n`define X\n`endif\n"));
+    try testing.expect(may_open_with_guard("// a\n/* b */\n  `ifndef X\n`define X\n`endif\n"));
+    // A comment that never ends: the tree decides, so the text check lets the file pass.
+    try testing.expect(may_open_with_guard("/* `ifndef X\n`define X\n`endif\n"));
+    try testing.expect(!may_open_with_guard("module m;\n`ifndef X\n`endif\nendmodule\n"));
+    try testing.expect(!may_open_with_guard("`ifdef X\n`endif\n"));
+    try testing.expect(!may_open_with_guard("// only a comment"));
+    try testing.expect(!may_open_with_guard(""));
 }

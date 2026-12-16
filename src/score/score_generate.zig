@@ -13,12 +13,11 @@ const Node = tree_sitter.Node;
 const Walker = walk.Walker;
 const Error = score.Error;
 
-/// Where the walk is in the parts of one generate `if`.
+/// Where the walk is in the parts of one generate `if`. The grammar gives it one `if` token
+/// and one test: an `else if` is another generate `if` inside the block of the `else`.
 const IfState = struct {
     /// Whether this `if` comes after an `else`, so it is an `else if`.
     chained: bool,
-    seen_if: bool = false,
-    seen_test: bool = false,
     /// Whether the last token was an `else`, at line `else_line`.
     after_else: bool = false,
     else_line: u32 = 0,
@@ -26,7 +25,7 @@ const IfState = struct {
 
 /// `if (test) block else block` at module level.
 pub fn if_generate(walker: *Walker, node: Node, nesting: u32) Error!void {
-    var state: IfState = .{ .chained = walker.take_pending(node, .generate_else_if) != null };
+    var state: IfState = .{ .chained = walker.take_pending(node) != null };
     var next = walker.first_child();
     while (next) |child| : (next = walker.next_child()) {
         if (child.isNamed()) {
@@ -41,8 +40,7 @@ fn if_token(walker: *Walker, state: *IfState, token: Node, nesting: u32) Error!v
         state.else_line = walk.line_of(token);
         return;
     }
-    if (state.seen_if or !walk.is_token(token, "if")) return;
-    state.seen_if = true;
+    if (!walk.is_token(token, "if")) return;
     if (state.chained) return walker.flat(walk.line_of(token), "generate else if");
     try walker.structural(walk.line_of(token), nesting, "generate if");
 }
@@ -50,16 +48,10 @@ fn if_token(walker: *Walker, state: *IfState, token: Node, nesting: u32) Error!v
 fn if_part(walker: *Walker, state: *IfState, part: Node, nesting: u32) Error!void {
     switch (walker.tag_of(part)) {
         .comment, .directive => try walker.visit(part, nesting, false),
-        .expression => try if_test_or_body(walker, state, part, nesting),
+        // The one expression of a generate `if` is its test.
+        .expression => try walker.visit(part, nesting, true),
         else => try if_body(walker, state, part, nesting),
     }
-}
-
-/// The first expression of a generate `if` is its test.
-fn if_test_or_body(walker: *Walker, state: *IfState, part: Node, nesting: u32) Error!void {
-    if (state.seen_test) return if_body(walker, state, part, nesting);
-    state.seen_test = true;
-    try walker.visit(part, nesting, true);
 }
 
 fn if_body(walker: *Walker, state: *IfState, body: Node, nesting: u32) Error!void {
@@ -67,7 +59,7 @@ fn if_body(walker: *Walker, state: *IfState, body: Node, nesting: u32) Error!voi
     state.after_else = false;
     if (direct_if_generate(walker, body)) |inner| {
         // An `else` that holds a generate `if` and nothing else is an `else if`.
-        walker.pending = .{ .node = inner, .what = .generate_else_if };
+        walker.pending = .{ .node = inner };
         return walker.visit(body, nesting, false);
     }
     try walker.flat(state.else_line, "generate else");
@@ -98,17 +90,14 @@ fn starts_with_token(node: Node) bool {
 
 /// `for (genvar i = 0; i < N; i++) block` at module level.
 pub fn loop_generate(walker: *Walker, nesting: u32) Error!void {
-    var seen_test = false;
     var next = walker.first_child();
     while (next) |child| : (next = walker.next_child()) {
         if (walk.is_token(child, "for")) try walker.structural(walk.line_of(child), nesting, "generate for");
         switch (walker.tag_of(child)) {
             .generate_block => try walker.visit(child, nesting + 1, false),
-            .expression => {
-                // The first expression is the test of the loop.
-                try walker.visit(child, nesting, !seen_test);
-                seen_test = true;
-            },
+            // The one expression is the test of the loop. The first value and the step are
+            // inside nodes of their own.
+            .expression => try walker.visit(child, nesting, true),
             else => try walker.visit(child, nesting, false),
         }
     }
@@ -120,16 +109,8 @@ pub fn case_generate(walker: *Walker, nesting: u32) Error!void {
     while (next) |child| : (next = walker.next_child()) {
         if (walk.is_token(child, "case")) try walker.structural(walk.line_of(child), nesting, "generate case");
         if (walker.tag_of(child) == .case_generate_item) {
-            try case_item(walker, nesting);
+            // The block of an item is one level deeper.
+            try walker.children_with_body(nesting, .generate_block, false);
         } else try walker.visit(child, nesting, false);
-    }
-}
-
-/// One item of a generate `case`. Its block is one level deeper.
-fn case_item(walker: *Walker, nesting: u32) Error!void {
-    var next = walker.first_child();
-    while (next) |part| : (next = walker.next_child()) {
-        const deeper: u32 = @intFromBool(walker.tag_of(part) == .generate_block);
-        try walker.visit(part, nesting + deeper, false);
     }
 }

@@ -39,23 +39,15 @@ pub fn block_shape(walker: *const Walker, always_node: Node) BlockShape {
 /// Reads one node of the head of a block into `shape`. Returns the node to read next.
 fn step_into(walker: *const Walker, node: Node, shape: *BlockShape) ?Node {
     switch (walker.tag_of(node)) {
-        .statement => return inner_statement(walker, node),
+        // A statement with a label or an attribute holds more than one node, and the walk of
+        // the head stops there.
+        .statement => return walker.only_named_child(node),
         .timing_control => return read_timing_control(walker, node, shape),
         .seq_block => return read_begin(walker, node, shape),
         .conditional_statement => shape.first_if = node,
         else => {},
     }
     return null;
-}
-
-/// What the statement wrapper `node` holds. A statement with a label or an attribute holds
-/// more than one node, and the walk of the head stops there.
-fn inner_statement(walker: *const Walker, node: Node) ?Node {
-    const inner = walker.only_named_child(node) orelse return null;
-    return switch (walker.tag_of(inner)) {
-        .statement, .timing_control, .seq_block, .conditional_statement => inner,
-        else => null,
-    };
 }
 
 /// `@(posedge clk) statement`: reads the event list, and returns the statement.
@@ -112,16 +104,7 @@ pub fn frame_of(walker: *const Walker, kind: score.UnitKind, shape: BlockShape) 
 /// Whether `if_node` has an `else`, and tests a single signal.
 fn is_reset_frame(walker: *const Walker, if_node: Node) bool {
     const condition = walker.child_with_tag(if_node, .wrapper) orelse return false;
-    return has_else(if_node) and is_single_signal(walker, condition);
-}
-
-fn has_else(if_node: Node) bool {
-    var index: u32 = 0;
-    while (index < if_node.childCount()) : (index += 1) {
-        const child = if_node.child(index) orelse continue;
-        if (walk.is_token(child, "else")) return true;
-    }
-    return false;
+    return walk.child_token(if_node, "else") != null and is_single_signal(walker, condition);
 }
 
 /// Whether `condition` is a single signal: the signal as written (`rst`), negated (`!rst_n`,
@@ -151,8 +134,7 @@ fn is_signal(walker: *const Walker, node: Node) bool {
 fn is_negated_signal(walker: *const Walker, node: Node) bool {
     const argument = node.childByFieldName("argument") orelse return false;
     const operator = node.childByFieldName("operator") orelse return false;
-    const token = operator.child(0) orelse return false;
-    return tags.is_negation(token.kind()) and is_single_signal(walker, argument);
+    return walk.negates(operator) and is_single_signal(walker, argument);
 }
 
 /// `signal == literal`, `signal != literal`, or the same with the sides exchanged.
