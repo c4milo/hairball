@@ -161,12 +161,7 @@ pub fn case_statement(walker: *Walker, nesting: u32) Error!void {
                 constant_selector = walker.is_literal(child);
                 try walker.visit(child, nesting, false);
             },
-            .case_item => {
-                if (constant_selector and items != 0) try walker.flat(walk.line_of(child), "case item");
-                items += 1;
-                // With a constant selector, the expression of an item is a condition.
-                try walker.children_with_body(nesting, .statement, constant_selector);
-            },
+            .case_item => items += try case_item(walker, child, nesting, constant_selector, items),
             else => {
                 // `case (x) inside` holds its keyword as a bare token.
                 if (walk.is_token(child, "case")) try walker.structural(walk.line_of(child), nesting, "case");
@@ -174,6 +169,31 @@ pub fn case_statement(walker: *Walker, nesting: u32) Error!void {
             },
         }
     }
+}
+
+/// One item of a `case`, after `items_before` others. Returns how many items it is: 1, or 0
+/// for a directive between two items, which the grammar gives as an item too. A directive
+/// costs what a directive costs (section 4.6), and it is no item of the `case` (V4).
+fn case_item(
+    walker: *Walker,
+    item: Node,
+    nesting: u32,
+    constant_selector: bool,
+    items_before: u32,
+) Error!u32 {
+    const is_directive = is_directive_item(walker, item);
+    if (!is_directive and constant_selector and items_before != 0) {
+        try walker.flat(walk.line_of(item), "case item");
+    }
+    // With a constant selector, the expression of an item is a condition.
+    try walker.children_with_body(nesting, .statement, constant_selector);
+    return @intFromBool(!is_directive);
+}
+
+/// Whether `item` holds a directive and nothing else.
+fn is_directive_item(walker: *const Walker, item: Node) bool {
+    const only = walker.only_named_child(item) orelse return false;
+    return walker.tag_of(only) == .directive;
 }
 
 fn keyword_of(case_keyword: Node) []const u8 {

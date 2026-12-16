@@ -72,6 +72,10 @@ test "case with a constant selector costs 1 for each item (V4)" {
         .{ .name = "items are not deeper for their cost", .score = 5, .source = "if (g) begin case (1'b1) a: x = 1; b: x = 2; c: x = 3; endcase end" },
         .{ .name = "body of an item is deeper", .score = 4, .source = "case (1'b1) a: if (p) x = 1; b: x = 2; endcase" },
         .{ .name = "an item is a condition, so & counts", .score = 3, .source = "case (1'b1) a & b: x = 1; c: x = 2; endcase" },
+        // The grammar gives a directive between two items as an item. It costs what a directive
+        // costs (section 4.6) and no more.
+        .{ .name = "a directive between items is no item", .score = 4, .source = "case (1'b1)\na: x = 1;\n`ifdef F\nb: x = 2;\n`endif\ndefault: x = 0;\nendcase" },
+        .{ .name = "a directive before the first item is no item", .score = 3, .source = "case (1'b1)\n`ifdef F\na: x = 1;\n`endif\nb: x = 2;\nendcase" },
         .{ .name = "an item of a plain case is not a condition", .score = 1, .source = "case (s) a & b: x = 1; default: x = 0; endcase" },
     });
 }
