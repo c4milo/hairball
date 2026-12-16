@@ -5,7 +5,9 @@
 //!
 //! The parser reads each branch of an `` `ifdef `` in place, and gives each directive as a
 //! node beside the code that it guards. So one count of the open `` `ifdef ``, kept in file
-//! order, says how deep each node is.
+//! order, says how deep each node is. A directive in the middle of a port list or of an
+//! expression is no node, and the walk of the region around it counts its token
+//! (`is_directive`).
 const std = @import("std");
 const tree_sitter = @import("tree-sitter");
 const prefilter = @import("prefilter");
@@ -25,8 +27,10 @@ const white_space = " \t\r\n";
 const ifndef = "`ifndef";
 const define = "`define";
 
+/// Which directive `node` is: the node of a directive, or the bare token of one that the
+/// parser passed over (see `is_directive`).
 fn directive_of(node: Node) ?tags.Directive {
-    const token = node.child(0) orelse return null;
+    const token = if (node.isNamed()) node.child(0) orelse return null else node;
     return tags.directive_by_token.get(token.kind());
 }
 
@@ -76,9 +80,10 @@ pub fn depth_only(walker: *Walker) void {
     while (region.next(walker)) |node| count_depth(walker, node);
 }
 
-/// The conditional directives under the node that the cursor starts on, in file order. The
-/// walk steps the cursor and takes no frame of the stack for a level of the tree, so the
-/// depth of the tree does not limit it. It does not go into a directive.
+/// The conditional directives under the node that the cursor starts on, in file order, those
+/// that the parser passed over included. The walk steps the cursor and takes no frame of the
+/// stack for a level of the tree, so the depth of the tree does not limit it. It does not go
+/// into a directive.
 const DirectiveWalk = struct {
     /// How many levels the cursor is below the node that it started on.
     depth: u32 = 0,
@@ -90,7 +95,7 @@ const DirectiveWalk = struct {
     fn next(self: *DirectiveWalk, walker: *Walker) ?Node {
         while (self.step(walker)) {
             const node = walker.cursor.node();
-            const found = node.isNamed() and is_directive(walker, node);
+            const found = is_directive(walker, node);
             self.descend = node.isNamed() and !found;
             if (found) return node;
         }
@@ -115,8 +120,13 @@ const DirectiveWalk = struct {
     }
 };
 
+/// Whether `node` is a conditional directive. The grammar takes a directive between items and
+/// between statements. One in the middle of a port list or of an expression is no node: the
+/// parser passes over it and leaves its bare token in an error node. That token still opens
+/// or closes a level of the file, so it is a directive here too.
 fn is_directive(walker: *const Walker, node: Node) bool {
-    return !node.isError() and walker.tag_of(node) == .directive;
+    if (!node.isNamed()) return tags.directive_by_token.has(node.kind());
+    return walker.tag_of(node) == .directive;
 }
 
 fn count_depth(walker: *Walker, node: Node) void {

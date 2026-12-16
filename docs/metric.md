@@ -483,7 +483,9 @@ endtask
 
 ## 8. Worked examples: open-source designs
 
-These are the results of `hairball` 0.1.0 on four open-source designs, run on 2026-12-15. No file of these designs is part of this repository.
+These are the results of `hairball` on four open-source designs, run on 2026-12-16. No file of these designs is part of this repository.
+
+Release 0.1.0 scores four testbench files of PicoRV32 higher than these tables do. Each of them has an `` `ifdef `` in the middle of a port list or a parameter list. Release 0.1.0 lost count of the open `` `ifdef `` there, so the rest of the file was one level too deep.
 
 | Design | Source | Commit | License | What was scored |
 |---|---|---|---|---|
@@ -496,7 +498,7 @@ These are the results of `hairball` 0.1.0 on four open-source designs, run on 20
 
 | Design | Files | Units | Total score | Highest unit | Files with a region that did not parse |
 |---|---|---|---|---|---|
-| PicoRV32 | 41 | 458 | 2917 | 447 | 12 |
+| PicoRV32 | 41 | 458 | 2822 | 447 | 12 |
 | SERV | 18 | 293 | 459 | 58 | 0 |
 | Ibex | 33 | 2074 | 3591 | 349 | 0 |
 | OpenTitan (the three folders) | 208 | 3122 | 3323 | 90 | 2 |
@@ -518,13 +520,13 @@ A continuous assignment is a unit, and most of them score 0: Ibex has 1669 and O
 
 | Design | Blocks | Score 0 | Half are at or under | 75% | 90% | 95% | 99% | Over 15 | Over 25 | Over 50 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| PicoRV32 | 244 | 69 | 3 | 11 | 24 | 43 | 91 | 43 | 22 | 11 |
+| PicoRV32 | 244 | 69 | 3 | 11 | 22 | 43 | 91 | 40 | 19 | 11 |
 | SERV | 49 | 5 | 2 | 8 | 15 | 37 | 58 | 5 | 5 | 1 |
 | Ibex | 405 | 96 | 2 | 5 | 13 | 30 | 69 | 32 | 24 | 12 |
 | OpenTitan | 829 | 380 | 1 | 3 | 9 | 16 | 41 | 42 | 13 | 4 |
-| All four | 1527 | 550 | 2 | 5 | 12 | 21 | 71 | 122 | 64 | 28 |
+| All four | 1527 | 550 | 2 | 5 | 12 | 21 | 69 | 119 | 61 | 28 |
 
-How to read it: in these designs, 9 blocks in 10 score 12 or less. About 1 block in 12 scores more than 15, and about 1 in 24 scores more than 25. This was the input for choice T1 in section 9. With the default threshold of 15, 122 of the 1527 blocks are over it.
+How to read it: in these designs, 9 blocks in 10 score 12 or less. About 1 block in 13 scores more than 15, and about 1 in 25 scores more than 25. This was the input for choice T1 in section 9. With the default threshold of 15, 119 of the 1527 blocks are over it.
 
 ### Checked by hand
 
@@ -548,7 +550,7 @@ The `|` is on a side of the `? :`. It is not reached from the top of the conditi
 
 ### What did not parse
 
-The tool does not run the preprocessor, so it sees macros and `` `ifdef `` as they are written. In PicoRV32, 24 regions in 12 files did not parse, 48 lines in all. The tool reports the lines, gives them no score, and scores the rest of the file. The causes:
+The tool does not run the preprocessor, so it sees macros and `` `ifdef `` as they are written. In PicoRV32, 24 regions in 12 files did not parse, 48 lines in all. The tool reports the lines, gives them no score, and scores the rest of the file. An `` `ifdef `` or an `` `endif `` on such a line has no score of its own, and it still opens or closes a level for the code after it. The causes:
 
 - A macro in the place of a module name: `` `PICORV32_REGS cpuregs ( ... ); ``.
 - An `` `ifdef `` in the middle of a port list or a parameter list.

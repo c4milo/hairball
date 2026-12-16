@@ -1,7 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Cases for `` `ifdef `` and the include guard: docs/metric.md, section 4.6.
+const std = @import("std");
+const score = @import("score.zig");
 const expect_cases = @import("score_test.zig").expect_cases;
+
+const testing = std.testing;
+
+/// Checks the file score of `source`, which holds the one region `region` that the parser
+/// did not read.
+fn expect_score_with_region(source: []const u8, expected: u32, region: score.LineRange) !void {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    var engine = try score.Engine.init(testing.allocator);
+    defer engine.deinit();
+    const result = try engine.score(arena_state.allocator(), "test.sv", source);
+    try testing.expectEqual(@as(usize, 1), result.unparsed.len);
+    try testing.expectEqual(region, result.unparsed[0]);
+    try testing.expectEqual(expected, result.score);
+}
 
 test "ifdef, ifndef, elsif and else" {
     try expect_cases(&.{
@@ -138,6 +155,77 @@ test "the depth of an ifdef carries into the units (V5)" {
         \\
         },
     });
+}
+
+// The grammar takes a directive between items and between statements. The parser passes over
+// one that is in the middle of a port list or of an expression.
+test "a directive that the parser passed over still opens or closes a level" {
+    try expect_cases(&.{
+        .{ .name = "an endif in an assertion closes the ifdef before it", .score = 2, .source =
+        \\module d(input logic a, b, output logic y);
+        \\  always_comb begin
+        \\    y = 1'b0;
+        \\`ifdef CHECKS
+        \\    assert (a
+        \\`endif
+        \\    );
+        \\    if (a) y = b;
+        \\  end
+        \\endmodule
+        \\
+        },
+        .{ .name = "an ifdef in an assertion is open after it", .score = 2, .source =
+        \\module d(input logic a, b, output logic y);
+        \\  always_comb begin
+        \\    y = 1'b0;
+        \\    assert (a
+        \\`ifdef CHECKS
+        \\    );
+        \\    if (a) y = b;
+        \\`endif
+        \\  end
+        \\endmodule
+        \\
+        },
+    });
+}
+
+test "an ifdef around the one port of a module is closed after the port list" {
+    // The `ifdef` is a node and costs 1. The parser passes over the `endif`.
+    try expect_score_with_region(
+        \\module d (
+        \\`ifdef SIMULATION
+        \\  input logic clk
+        \\`endif
+        \\);
+        \\  logic y;
+        \\  always_comb begin
+        \\    y = 1'b0;
+        \\    if (clk) y = 1'b1;
+        \\  end
+        \\endmodule
+        \\
+    , 2, .{ .first = 4, .last = 4 });
+}
+
+test "an include guard stays free around a directive that the parser passed over" {
+    try expect_score_with_region(
+        \\`ifndef BENCH_SV
+        \\`define BENCH_SV
+        \\module d (
+        \\`ifdef SIMULATION
+        \\  input logic clk
+        \\`endif
+        \\);
+        \\  logic y;
+        \\  always_comb begin
+        \\    y = 1'b0;
+        \\    if (clk) y = 1'b1;
+        \\  end
+        \\endmodule
+        \\`endif
+        \\
+    , 2, .{ .first = 6, .last = 6 });
 }
 
 test "an include guard is free" {
