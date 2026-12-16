@@ -11,6 +11,8 @@ pub const Format = enum { table, explain, json };
 pub const Options = struct {
     /// The files and the folders to score, as given.
     paths: []const []const u8 = &.{},
+    /// The files and the folders to leave out, as given.
+    excludes: []const []const u8 = &.{},
     /// The highest score that a unit may have. Null sets no limit.
     unit_limit: ?u32 = constants.unit_limit_default,
     /// The highest score that a container may have. Null sets no limit.
@@ -41,6 +43,7 @@ pub const help = std.fmt.comptimePrint(
     \\  --threshold N         exit with status 1 when a unit scores more than N (default {d})
     \\  --no-threshold        set no limit for a unit
     \\  --module-threshold N  exit with status 1 when a module scores more than N
+    \\  --exclude PATH        leave out the files and folders named PATH, at any depth
     \\  --top N               list the N units with the highest scores
     \\  --all                 list the units and modules that score 0 too
     \\  --explain             list each increment of each score
@@ -55,12 +58,29 @@ pub const help = std.fmt.comptimePrint(
     \\
 , .{constants.unit_limit_default});
 
-const Flag = enum { threshold, no_threshold, module_threshold, top, all, explain, json, strict, verbose, version, help };
+const Flag = enum {
+    threshold,
+    no_threshold,
+    module_threshold,
+    exclude,
+    top,
+    all,
+    explain,
+    json,
+    strict,
+    verbose,
+    version,
+    help,
+};
+
+/// The characters of a path that are no part of a name. An exclude needs one name.
+const not_in_a_name = "./\\";
 
 const flag_by_name: std.StaticStringMap(Flag) = .initComptime(.{
     .{ "--threshold", .threshold },
     .{ "--no-threshold", .no_threshold },
     .{ "--module-threshold", .module_threshold },
+    .{ "--exclude", .exclude },
     .{ "--top", .top },
     .{ "--all", .all },
     .{ "--explain", .explain },
@@ -125,6 +145,7 @@ fn option(arena: Allocator, options: *Options, rest: *Rest, argument: []const u8
         .threshold => return number(arena, &options.unit_limit, rest, parts),
         .module_threshold => return number(arena, &options.container_limit, rest, parts),
         .top => return number(arena, &options.top, rest, parts),
+        .exclude => return exclude(arena, options, rest, parts),
         else => {},
     }
     if (parts.value != null) return try usage_error(arena, "option {s} takes no value", .{parts.name});
@@ -137,7 +158,7 @@ fn option(arena: Allocator, options: *Options, rest: *Rest, argument: []const u8
         .verbose => options.verbose = true,
         .version => return .version,
         .help => return .help,
-        .threshold, .module_threshold, .top => unreachable,
+        .threshold, .module_threshold, .top, .exclude => unreachable,
     }
     return null;
 }
@@ -155,6 +176,17 @@ fn number(arena: Allocator, target: *?u32, rest: *Rest, parts: Argument) Allocat
     target.* = std.fmt.parseInt(u32, text, constants.decimal) catch {
         return try usage_error(arena, "option {s} needs a whole number, and got '{s}'", .{ parts.name, text });
     };
+    return null;
+}
+
+/// Adds the path of an `--exclude`, from `--exclude=ip` or from the next argument. The option
+/// may be given more than once.
+fn exclude(arena: Allocator, options: *Options, rest: *Rest, parts: Argument) Allocator.Error!?Parsed {
+    const text = parts.value orelse rest.next() orelse "";
+    if (std.mem.trim(u8, text, not_in_a_name).len == 0) {
+        return try usage_error(arena, "option {s} needs the name of a file or a folder", .{parts.name});
+    }
+    options.excludes = try std.mem.concat(arena, []const u8, &.{ options.excludes, &.{text} });
     return null;
 }
 
@@ -191,6 +223,21 @@ test "the limit of a unit has a default, and --no-threshold sets none" {
     try testing.expectEqual(@as(?u32, 20), last.run.unit_limit);
 }
 
+test "each --exclude adds a path to leave out" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const none = try parse(arena, &.{ "hairball", "rtl" });
+    try testing.expectEqual(@as(usize, 0), none.run.excludes.len);
+    const parsed = try parse(arena, &.{ "hairball", "--exclude", "ip", "rtl", "--exclude=sim/models" });
+    const options = parsed.run;
+    try testing.expectEqual(@as(usize, 2), options.excludes.len);
+    try testing.expectEqualStrings("ip", options.excludes[0]);
+    try testing.expectEqualStrings("sim/models", options.excludes[1]);
+    try testing.expectEqual(@as(usize, 1), options.paths.len);
+    try testing.expectEqualStrings("rtl", options.paths[0]);
+}
+
 test "after two dashes each argument is a path" {
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
@@ -217,6 +264,8 @@ test "wrong arguments name what is wrong" {
         .{ .given = &.{ "hairball", "--threshold" }, .message = "option --threshold needs a number" },
         .{ .given = &.{ "hairball", "--top", "many" }, .message = "option --top needs a whole number, and got 'many'" },
         .{ .given = &.{ "hairball", "--json=yes", "a.sv" }, .message = "option --json takes no value" },
+        .{ .given = &.{ "hairball", "a.sv", "--exclude" }, .message = "option --exclude needs the name of a file or a folder" },
+        .{ .given = &.{ "hairball", "--exclude=./", "a.sv" }, .message = "option --exclude needs the name of a file or a folder" },
     };
     for (cases) |case| {
         const parsed = try parse(arena, case.given);

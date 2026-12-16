@@ -277,6 +277,25 @@ examples/before/uart_rx.sv:17: error: [module-score] module uart_rx scored 45 (m
 
 In CI, run hairball as one step of the job. Any status other than 0 fails the step.
 
+### Leave out code you do not maintain
+
+Generated code and vendor IP often score high, and nobody on your team edits them. `--exclude` leaves a file or a folder out. Give it once for each path:
+
+```bash
+hairball --exclude before examples               # all of examples/ except examples/before/
+hairball --exclude ip --exclude sim/models rtl   # two excludes
+```
+
+An exclude matches where its names appear in a path as whole names, one after the other, at any depth:
+
+| Exclude | Leaves out | Keeps |
+|:---|:---|:---|
+| `ip` | `rtl/ip/pll.v`, `rtl/core/ip/fifo.v` | `rtl/ip_wrap/top.v` |
+| `sim/models` | `sim/models/ram.v`, `block/sim/models/rom.v` | `sim/tb/models.v` |
+| `pll.v` | `rtl/ip/pll.v` | `rtl/ip/pll_bb.v` |
+
+There are no wildcards. A folder that is left out is never opened. An exclude also holds for a file that you give by name, so you can pass a list of changed files as it is.
+
 ### See where a score comes from
 
 `--explain` lists every point of every score with its line. A score over its limit is marked.
@@ -391,6 +410,7 @@ hairball --json testdata/snippets/01_mux_assign.sv
 | `--threshold N` | exit with status 1 when a unit scores more than N | 15 |
 | `--no-threshold` | set no limit for a unit | |
 | `--module-threshold N` | exit with status 1 when a container scores more than N | no limit |
+| `--exclude PATH` | leave out the files and folders named PATH, at any depth. Give it once for each path | nothing is left out |
 | `--top N` | list only the N units with the highest scores. The table of containers stays whole | every unit |
 | `--all` | list the units and containers that score 0 too | |
 | `--explain` | list each increment of each score, with its line | |

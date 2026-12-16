@@ -148,6 +148,10 @@ test "a score over the limit gives status 1, and a score equal to it passes" {
         .{ .arguments = &.{ "--threshold", "15", limit_file }, .status = cli.constants.exit_over_limit },
         .{ .arguments = &.{ "--threshold", "16", limit_file }, .status = cli.constants.exit_ok },
         .{ .arguments = &.{ "--no-threshold", limit_file }, .status = cli.constants.exit_ok },
+        // Without the folder of the unit that scores 45, no unit of examples/ is over the limit.
+        .{ .arguments = &.{"examples"}, .status = cli.constants.exit_over_limit },
+        .{ .arguments = &.{ "--exclude", "before", "examples" }, .status = cli.constants.exit_ok },
+        .{ .arguments = &.{ "--exclude=examples/before/uart_rx.sv", "examples" }, .status = cli.constants.exit_ok },
     };
     for (cases) |case| {
         const result = try run(arena, case.arguments);

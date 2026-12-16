@@ -59,7 +59,7 @@ fn score_paths(context: *const Context, options: *const arguments.Options) Error
         .color_profile = context.color,
     });
 
-    const collected = try files.collect(context.arena, context.io, context.cwd, options.paths);
+    const collected = try files.collect(context.arena, context.io, context.cwd, options.paths, options.excludes);
     for (collected.failures) |failure| {
         logger.err(&.{}, "cannot read the path", .{ .path = failure.path, .cause = @errorName(failure.cause) });
     }
