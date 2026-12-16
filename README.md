@@ -9,7 +9,7 @@ The demo runs hairball on the two versions of the [example](#example-clean-up-a-
 Use it to:
 
 - find the blocks that deserve a second look in a code review
-- keep new code under a limit in CI
+- keep new code under a limit [in CI](#run-it-in-ci)
 - see which lines make a block hard to follow
 
 > [!NOTE]
@@ -281,7 +281,7 @@ examples/before/uart_rx.sv:17: error: [module-score] module uart_rx scored 45 (m
 
 hairball does not score a file that is larger than 64 MiB, or one whose syntax tree is deeper than 8,192 levels. It names the file on the standard error and scores the rest. The deepest file of the four designs above has 111 levels, so only generated code gets near the second limit.
 
-In CI, run hairball as one step of the job. Any status other than 0 fails the step.
+In CI, run hairball as one step of the job. Any status other than 0 fails the step. [Run it in CI](#run-it-in-ci) has a job to copy.
 
 ### Leave out code you do not maintain
 
@@ -301,6 +301,48 @@ An exclude matches where its names appear in a path as whole names, one after th
 | `pll.v` | `rtl/ip/pll.v` | `rtl/ip/pll_bb.v` |
 
 There are no wildcards. A folder that is left out is never opened. An exclude also holds for a file that you give by name, so you can pass a list of changed files as it is.
+
+### Run it in CI
+
+The Linux program of a release is one static file, so a CI job has nothing else to install. The job downloads the archive, checks its SHA-256 and runs the program. This GitHub Actions workflow scores the folder `rtl` of each pull request:
+
+```yaml
+name: hairball
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  hairball:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: v0.2.0
+      SHA256: 3d0a91d5c97b1bef5fcc0435ddf7c0714b340f4d5f6993d08d9b3ef2a9b07654
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install hairball
+        run: |
+          cd "$RUNNER_TEMP"
+          name="hairball-$VERSION-x86_64-linux"
+          curl -fsSLO "https://github.com/c4milo/hairball/releases/download/$VERSION/$name.tar.gz"
+          echo "$SHA256  $name.tar.gz" | sha256sum --check
+          tar -xzf "$name.tar.gz"
+          echo "$PWD/$name" >> "$GITHUB_PATH"
+      - name: Score the RTL
+        run: hairball rtl
+```
+
+The job fails when a unit scores more than 15, and when hairball cannot read or score a file. The log holds the report, with one `error:` line for each unit over the limit. The last step takes every option of this page: `--threshold`, `--exclude`, and `--strict` to fail on a file with a region that did not parse.
+
+For another release, change `VERSION` and `SHA256`. For a runner on arm64 Linux, change `x86_64-linux` to `aarch64-linux`, and `SHA256` with it. The file `SHA256SUMS` of each release lists the archives with their SHA-256. The SHA-256 is written in the job so that the step fails if the archive of a release is ever replaced.
+
+Another CI system runs the same three commands, `curl`, `sha256sum` and `tar`, on any Linux image that has them. Only the line with `GITHUB_PATH` is specific to GitHub Actions. It puts the folder of the program on the `PATH` of the steps that follow.
+
+A design that already exists will likely fail its first run. There are two ways to start:
+
+- Leave out the files that hold the units over the limit, each with an `--exclude`. Take a file back in when its units are cleaned up.
+- Raise `--threshold` to the highest score of the design, and lower it as the highest units are cleaned up. Until then, new code may score that high too. `hairball --top 1 --no-threshold rtl` shows that score.
 
 ### See where a score comes from
 
@@ -462,7 +504,7 @@ This runs everything a change has to pass:
 
 CI runs the same command on Linux (x86-64 and aarch64) and on macOS (arm64), for each push to `main` and each pull request, once for the debug build and once with `-Drelease`. `.github/workflows/ci.yml` holds the steps, and `tools/install_zig.sh` installs the pinned Zig release there.
 
-`zig build dist` builds the archives of a release in `zig-out/dist`: the program for Linux and macOS, each on x86-64 and aarch64, and `SHA256SUMS`. The Linux programs are static. Each archive also holds the licenses of the code that the program links. A tag `v<version>` pushed to GitHub runs `.github/workflows/release.yml`, which runs the tests, builds the archives and publishes them as a release. Started by hand on a branch, the workflow does the same and publishes nothing.
+`zig build dist` builds the archives of a release in `zig-out/dist`: the program for Linux and macOS, each on x86-64 and aarch64, and `SHA256SUMS`. The Linux programs are static. Each archive also holds the licenses of the code that the program links. A tag `v<version>` pushed to GitHub runs `.github/workflows/release.yml`, which runs the tests, builds the archives and publishes them as a release. Started by hand on a branch, the workflow does the same and publishes nothing. After a release, write its version and the SHA-256 of its x86-64 Linux archive into the job of [Run it in CI](#run-it-in-ci).
 
 Commit messages are [Conventional Commits](https://www.conventionalcommits.org): `type(scope): description`, for example `feat(score): count generate loops`. `zig build lint-commits` checks the commits of a branch, and `zig build hooks` installs a pre-push hook that does the same. `tools/commit_lint.zig` lists the scopes.
 
