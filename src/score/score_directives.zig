@@ -50,6 +50,14 @@ pub fn directive(walker: *Walker, node: Node, nesting: u32) Allocator.Error!void
     move_depth(walker, what);
 }
 
+/// Charges the directives that wait in `walker.trailing`. The walk is at the node that comes
+/// after them, so they go to the unit that is open there, at its level `nesting`.
+pub fn charge_trailing(walker: *Walker, nesting: u32) Allocator.Error!void {
+    assert(walker.trailing.items.len != 0);
+    for (walker.trailing.items) |node| try directive(walker, node, nesting);
+    walker.trailing.clearRetainingCapacity();
+}
+
 /// Whether `node` is the `` `ifndef `` or the `` `endif `` of the include guard of the file.
 fn is_guard(walker: *const Walker, node: Node) bool {
     const guard = walker.guard orelse return false;

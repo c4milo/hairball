@@ -20,6 +20,37 @@ fn expect_score_with_region(source: []const u8, expected: u32, region: score.Lin
     try testing.expectEqual(expected, result.score);
 }
 
+/// One module, the score of its module scope line, and the score of each other unit in file
+/// order.
+const UnitCase = struct {
+    name: []const u8,
+    source: []const u8,
+    scope: u32,
+    units: []const u32,
+};
+
+/// Checks which unit takes the points of each case. A failure names the case.
+fn expect_units(cases: []const UnitCase) !void {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var engine = try score.Engine.init(testing.allocator);
+    defer engine.deinit();
+    for (cases) |case| {
+        const result = try engine.score(arena, case.name, case.source);
+        errdefer std.debug.print("case: {s}\n", .{case.name});
+        try testing.expectEqual(@as(usize, 0), result.unparsed.len);
+        try testing.expectEqual(@as(usize, 1), result.containers.len);
+        var scope: u32 = 0;
+        var units: std.ArrayList(u32) = .empty;
+        for (result.containers[0].units) |unit| {
+            if (unit.kind == .scope) scope = unit.score else try units.append(arena, unit.score);
+        }
+        try testing.expectEqual(case.scope, scope);
+        try testing.expectEqualSlices(u32, case.units, units.items);
+    }
+}
+
 test "ifdef, ifndef, elsif and else" {
     try expect_cases(&.{
         .{ .name = "ifdef at module scope", .score = 1, .source =
@@ -297,6 +328,130 @@ test "an include guard is free" {
         \\`endif
         \\module d(input logic a, output logic y);
         \\  assign y = a;
+        \\endmodule
+        \\
+        },
+    });
+}
+
+// The grammar takes one directive after the body of an `if`, so that an `` `ifdef `` can wrap
+// an `else`. With no `else` after it, the directive comes after the `if` in the file.
+test "a directive after an if with no else is charged after the if" {
+    try expect_units(&.{
+        .{ .name = "ifdef after an always block", .scope = 1, .units = &.{1}, .source =
+        \\module m(input logic c, e, d, output logic q);
+        \\  always @(posedge c)
+        \\    if (e) q <= d;
+        \\`ifdef TIMING
+        \\  wire x;
+        \\`endif
+        \\endmodule
+        \\
+        },
+        .{ .name = "else between two always blocks", .scope = 2, .units = &.{ 2, 0 }, .source =
+        \\module m(input logic c, e, d, output logic q);
+        \\`ifdef FAST
+        \\  always @(posedge c)
+        \\    if (e) q <= d;
+        \\`else
+        \\  always @(posedge c)
+        \\    q <= d;
+        \\`endif
+        \\endmodule
+        \\
+        },
+        .{ .name = "endif after an always block closes the level", .scope = 1, .units = &.{ 2, 2 }, .source =
+        \\module m(input logic c, e, d, a, output logic q, x);
+        \\`ifdef FAST
+        \\  always @(posedge c)
+        \\    if (e) q <= d;
+        \\`endif
+        \\  always_comb
+        \\    if (a) x = 1'b1;
+        \\    else x = 1'b0;
+        \\endmodule
+        \\
+        },
+        .{ .name = "after an else if", .scope = 1, .units = &.{1}, .source =
+        \\module m(input logic c, e, f, d, output logic q);
+        \\  always @(posedge c)
+        \\    if (e) q <= d;
+        \\    else if (f) q <= 1'b0;
+        \\`ifdef TIMING
+        \\  wire x;
+        \\`endif
+        \\endmodule
+        \\
+        },
+        .{ .name = "comments around the directive", .scope = 1, .units = &.{1}, .source =
+        \\module m(input logic c, e, d, output logic q);
+        \\  always @(posedge c)
+        \\    if (e) q <= d;
+        \\  // timing
+        \\`ifdef TIMING // only for simulation
+        \\  wire x;
+        \\`endif
+        \\endmodule
+        \\
+        },
+        // Each `if` takes one directive. The second `` `ifdef `` is inside the first.
+        .{ .name = "two directives after two ifs", .scope = 3, .units = &.{3}, .source =
+        \\module m(input logic c, a, b, d, output logic q);
+        \\  always @(posedge c)
+        \\    if (a)
+        \\      if (b) q <= d;
+        \\`ifdef FAST
+        \\`ifdef SMALL
+        \\  wire x;
+        \\`endif
+        \\`endif
+        \\endmodule
+        \\
+        },
+        // The `` `ifdef `` is after the generate `if`, so it is not one level deeper.
+        .{ .name = "after a generate if with no begin", .scope = 2, .units = &.{2}, .source =
+        \\module m #(parameter bit P = 1) (input logic c, e, d, output logic q);
+        \\  if (P)
+        \\    always @(posedge c)
+        \\      if (e) q <= d;
+        \\`ifdef TIMING
+        \\  wire x;
+        \\`endif
+        \\endmodule
+        \\
+        },
+        .{ .name = "in a block it stays in the unit", .scope = 0, .units = &.{2}, .source =
+        \\module m(input logic a, output logic x, y);
+        \\  always_comb begin
+        \\    x = 1'b0;
+        \\    y = 1'b0;
+        \\    if (a) x = 1'b1;
+        \\`ifdef FAST
+        \\    y = 1'b1;
+        \\`endif
+        \\  end
+        \\endmodule
+        \\
+        },
+        .{ .name = "in a function it stays in the function", .scope = 0, .units = &.{2}, .source =
+        \\module m;
+        \\  function automatic logic f(input logic a);
+        \\    f = 1'b0;
+        \\    if (a) f = 1'b1;
+        \\`ifdef FAST
+        \\    f = 1'b0;
+        \\`endif
+        \\  endfunction
+        \\endmodule
+        \\
+        },
+        .{ .name = "an ifdef that wraps an else is part of the if", .scope = 0, .units = &.{3}, .source =
+        \\module m(input logic a, output logic x);
+        \\  always_comb
+        \\    if (a) x = 1'b1;
+        \\`ifdef FAST
+        \\    else x = 1'b0;
+        \\`endif
         \\endmodule
         \\
         },

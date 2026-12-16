@@ -81,6 +81,10 @@ pub const Walker = struct {
     /// The `if` that is the reset frame of the block that the walk is in (section 4.5).
     frame: ?Node = null,
     pending: ?Pending = null,
+    /// The directives that the parser read as the end of an `if`. Each one comes after that
+    /// `if` in the file, so the walk charges it at the node that it reaches next
+    /// (`directives.charge_trailing`).
+    trailing: std.ArrayList(Node) = .empty,
 
     unparsed: std.ArrayList(score.LineRange) = .empty,
 
@@ -91,6 +95,8 @@ pub const Walker = struct {
         self.cursor.reset(root);
         try self.visit(root, 0, false);
         assert(self.depth == 0);
+        // A directive that still waits is the last thing in the file.
+        if (self.trailing.items.len != 0) try directives.charge_trailing(self, 0);
         // The walk closed each container and each unit that it opened.
         assert(self.open_containers.items.len == 0);
         assert(self.unit == null);
@@ -319,10 +325,16 @@ pub const Walker = struct {
         // The nesting grows by 1 a level at most.
         assert(nesting < self.depth);
 
+        const tag = self.tag_of(node);
+        // A comment can come between a directive that waits and the code after it.
+        if (tag != .comment and self.trailing.items.len != 0) {
+            try directives.charge_trailing(self, nesting);
+        }
+
         if (node.isError()) return directives.unparsed_region(self, node);
         if (node.isMissing()) return self.add_unparsed(node);
 
-        switch (self.tag_of(node)) {
+        switch (tag) {
             .comment, .macro_definition => {},
             .skipped => directives.depth_only(self),
             .directive => try directives.directive(self, node, nesting),

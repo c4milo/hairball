@@ -29,12 +29,17 @@ const IfState = struct {
     /// Whether the last token was an `else`, at line `else_line`.
     after_else: bool = false,
     else_line: u32 = 0,
+    /// The directive that the `if` ends with, when it has one (`trailing_directive`).
+    trailing: ?Node = null,
 };
 
 /// An `if` with its `else if` and `else` parts. The parser gives them as one list:
 /// `if ( test ) body else if ( test ) body else body`.
 pub fn if_statement(walker: *Walker, node: Node, nesting: u32) Error!void {
-    var state: IfState = .{ .mode = if_mode(walker, node) };
+    var state: IfState = .{
+        .mode = if_mode(walker, node),
+        .trailing = trailing_directive(walker, node),
+    };
     var next = walker.first_child();
     while (next) |child| : (next = walker.next_child()) {
         if (child.isNamed()) {
@@ -84,8 +89,35 @@ fn if_part(walker: *Walker, state: *IfState, part: Node, nesting: u32) Error!voi
     switch (walker.tag_of(part)) {
         .wrapper => try walker.visit(part, nesting, true),
         .statement => try if_body(walker, state, part, nesting),
+        .directive => try if_directive(walker, state, part, nesting),
         else => try walker.visit(part, nesting, false),
     }
+}
+
+/// A directive among the parts of an `if`. One between a body and an `else` is charged here.
+/// The one that the `if` ends with waits for the node that comes after the `if`.
+fn if_directive(walker: *Walker, state: *const IfState, part: Node, nesting: u32) Error!void {
+    const last = state.trailing orelse return walker.visit(part, nesting, false);
+    if (!last.eql(part)) return walker.visit(part, nesting, false);
+    try walker.trailing.append(walker.arena, part);
+}
+
+/// The directive that is the last part of `node`, an `if`. The grammar takes one directive
+/// after each body, so that an `` `ifdef `` can wrap an `else`. With no `else` after it, the
+/// directive is no part of the `if`: it comes after the `if` in the file, where it may be
+/// outside the block or the unit that the `if` is in.
+fn trailing_directive(walker: *const Walker, node: Node) ?Node {
+    var index = node.childCount();
+    while (index != 0) {
+        index -= 1;
+        const child = node.child(index) orelse continue;
+        switch (walker.tag_of(child)) {
+            .comment => {},
+            .directive => return child,
+            else => return null,
+        }
+    }
+    return null;
 }
 
 fn if_body(walker: *Walker, state: *IfState, body: Node, nesting: u32) Error!void {
