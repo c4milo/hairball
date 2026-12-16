@@ -14,9 +14,9 @@
 //! The tools take pepegrillo, a lazy package in build.zig.zon, which the program never links.
 const std = @import("std");
 
-/// The version that `hairball --version` and the JSON report print. build.zig.zon holds the
-/// same number.
-const version = "0.1.0";
+/// The version that `hairball --version` and the JSON report print. build.zig.zon is the one
+/// place that states it.
+const version: []const u8 = @import("build.zig.zon").version;
 
 /// The cognitive-complexity threshold of a function and of a `test` block. Never raised: a
 /// function over it is split.
