@@ -489,6 +489,10 @@ npx hyperframes@0.9.52 render docs/demo --format gif --fps 15 -o docs/demo/hairb
 | `testdata/expected/` | the stored expected results |
 | `tools/` | hairball's settings for pepegrillo's lint, complexity score and commit linter, and the script that installs Zig in CI |
 
+## Sponsor
+
+[CoreWeave](https://www.coreweave.com) sponsors hairball.
+
 ## Credits and license
 
 hairball is under the [Apache License 2.0](LICENSE).
