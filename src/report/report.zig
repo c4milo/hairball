@@ -5,6 +5,7 @@
 const std = @import("std");
 const score = @import("score");
 
+const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 
 pub const write_table = @import("report_table.zig").write;
@@ -51,6 +52,9 @@ pub fn summarize(files: []const score.FileScore, options: Options) Summary {
         summary.unparsed_files += @intFromBool(file.unparsed.len != 0);
         for (file.containers) |*container| add_container(&summary, container, options);
     }
+    assert(summary.files == files.len);
+    assert(summary.units_over_limit <= summary.units);
+    assert(summary.containers_over_limit <= summary.containers);
     return summary;
 }
 

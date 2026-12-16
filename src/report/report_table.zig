@@ -32,12 +32,16 @@ const ContainerRow = struct {
 const gap = "  ";
 
 pub fn write(writer: *Writer, arena: Allocator, files: []const score.FileScore, options: report.Options) report.Error!void {
+    const summary = report.summarize(files, options);
     const unit_rows = try collect_units(arena, files, options);
     const container_rows = try collect_containers(arena, files, options);
     try write_units(writer, unit_rows);
     try write_containers(writer, container_rows);
     try write_findings(writer, arena, files, options);
-    try write_summary(writer, report.summarize(files, options), options);
+    // A blank line parts the findings from the totals.
+    const findings = summary.units_over_limit + summary.containers_over_limit;
+    if (findings != 0) try writer.writeByte('\n');
+    try write_summary(writer, summary, options);
 }
 
 fn collect_units(arena: Allocator, files: []const score.FileScore, options: report.Options) Allocator.Error![]const UnitRow {
@@ -161,11 +165,11 @@ fn write_containers(writer: *Writer, rows: []const ContainerRow) Writer.Error!vo
 /// One line for each unit and each container over its limit, in the form that a compiler
 /// prints an error in, so that an editor can go to the line.
 fn write_findings(writer: *Writer, arena: Allocator, files: []const score.FileScore, options: report.Options) report.Error!void {
-    var count: usize = 0;
     for (files) |*file| {
-        for (file.containers) |*container| count += try write_container_findings(writer, arena, file, container, options);
+        for (file.containers) |*container| {
+            try write_container_findings(writer, arena, file, container, options);
+        }
     }
-    if (count != 0) try writer.writeByte('\n');
 }
 
 fn write_container_findings(
@@ -174,23 +178,19 @@ fn write_container_findings(
     file: *const score.FileScore,
     container: *const score.Container,
     options: report.Options,
-) report.Error!usize {
-    var count: usize = 0;
+) report.Error!void {
     const container_label = try report.container_label(arena, container);
     if (report.is_over(container.score, options.container_limit)) {
-        count += 1;
         try writer.print("{s}:{d}: error: [module-score] {s} scored {d} (max {d})\n", .{
             file.path, container.line, container_label, container.score, options.container_limit.?,
         });
     }
     for (container.units) |*unit| {
         if (!report.is_over(unit.score, options.unit_limit)) continue;
-        count += 1;
         try writer.print("{s}:{d}: error: [unit-score] {s} in {s} scored {d} (max {d})\n", .{
             file.path, unit.line, try report.unit_label(arena, unit, container), container_label, unit.score, options.unit_limit.?,
         });
     }
-    return count;
 }
 
 fn write_summary(writer: *Writer, summary: report.Summary, options: report.Options) Writer.Error!void {
