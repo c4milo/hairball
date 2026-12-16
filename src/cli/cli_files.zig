@@ -36,15 +36,13 @@ const Collector = struct {
     cwd: Dir,
     /// The paths to leave out, as `--exclude` gave them.
     excludes: []const []const u8,
-    paths: std.ArrayList([]const u8) = .empty,
+    /// The paths to score, in the order that they were found. It is a set, so that a file
+    /// given twice is scored once, at its first place.
+    paths: std.array_hash_map.String(void) = .empty,
     failures: std.ArrayList(Failure) = .empty,
-    /// The paths that are in `paths`, so that a file given twice is scored once.
-    seen: std.StringHashMapUnmanaged(void) = .empty,
 
     fn add(collector: *Collector, path: []const u8) Allocator.Error!void {
-        const entry = try collector.seen.getOrPut(collector.arena, path);
-        if (entry.found_existing) return;
-        try collector.paths.append(collector.arena, path);
+        try collector.paths.put(collector.arena, path, {});
     }
 
     fn fail(collector: *Collector, path: []const u8, cause: anyerror) Allocator.Error!void {
@@ -94,7 +92,7 @@ pub fn collect(
             else => try collector.fail(path, cause),
         };
     }
-    return .{ .paths = collector.paths.items, .failures = collector.failures.items };
+    return .{ .paths = collector.paths.keys(), .failures = collector.failures.items };
 }
 
 fn add_folder(collector: *Collector, folder: []const u8) !void {

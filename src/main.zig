@@ -8,9 +8,9 @@ const cli = @import("cli");
 /// The bytes of the report that wait in memory before a write to the standard output.
 const out_buffer_len = 65536;
 
-/// The bytes of the log that wait in memory before a write to the standard error. The logger
-/// needs 4096 or more.
-const err_buffer_len = 4096;
+/// The bytes of the log that wait in memory before a write to the standard error: what the
+/// logger needs for one record.
+const err_buffer_len = cli.err_buffer_len_min;
 
 pub fn main(init: std.process.Init) !u8 {
     var out_buffer: [out_buffer_len]u8 = undefined;

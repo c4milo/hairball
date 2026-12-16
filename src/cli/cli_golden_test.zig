@@ -14,8 +14,8 @@ const testing = std.testing;
 /// The most bytes of a stored expected result.
 const golden_len_max = 1_048_576;
 
-/// The buffer of the writer that the logger writes to. The logger needs 4096 bytes or more.
-const err_capacity = 4096;
+/// The buffer of the writer that the logger writes to.
+const err_capacity = cli.err_buffer_len_min;
 
 const snippets = "testdata/snippets";
 const broken_file = "testdata/broken/unparsed_region.sv";

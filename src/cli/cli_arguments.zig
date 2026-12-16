@@ -2,6 +2,7 @@
 
 //! Reads the arguments of the command line.
 const std = @import("std");
+const report = @import("report");
 const constants = @import("constants.zig");
 
 const Allocator = std.mem.Allocator;
@@ -13,13 +14,14 @@ pub const Options = struct {
     paths: []const []const u8 = &.{},
     /// The files and the folders to leave out, as given.
     excludes: []const []const u8 = &.{},
-    /// The highest score that a unit may have. Null sets no limit.
-    unit_limit: ?u32 = constants.unit_limit_default,
-    /// The highest score that a container may have. Null sets no limit.
-    container_limit: ?u32 = null,
-    top: ?u32 = null,
+    /// The limits, `--top` and `--all`, as the report takes them.
+    report: report.Options = .{
+        .all = false,
+        .top = null,
+        .unit_limit = constants.unit_limit_default,
+        .container_limit = null,
+    },
     format: Format = .table,
-    all: bool = false,
     strict: bool = false,
     verbose: bool = false,
 };
@@ -142,16 +144,16 @@ fn option(arena: Allocator, options: *Options, rest: *Rest, argument: []const u8
         return try usage_error(arena, "unknown option {s}", .{parts.name});
     };
     switch (flag) {
-        .threshold => return number(arena, &options.unit_limit, rest, parts),
-        .module_threshold => return number(arena, &options.container_limit, rest, parts),
-        .top => return number(arena, &options.top, rest, parts),
+        .threshold => return number(arena, &options.report.unit_limit, rest, parts),
+        .module_threshold => return number(arena, &options.report.container_limit, rest, parts),
+        .top => return number(arena, &options.report.top, rest, parts),
         .exclude => return exclude(arena, options, rest, parts),
         else => {},
     }
     if (parts.value != null) return try usage_error(arena, "option {s} takes no value", .{parts.name});
     switch (flag) {
-        .no_threshold => options.unit_limit = null,
-        .all => options.all = true,
+        .no_threshold => options.report.unit_limit = null,
+        .all => options.report.all = true,
         .explain => options.format = .explain,
         .json => options.format = .json,
         .strict => options.strict = true,
@@ -204,8 +206,8 @@ test "paths and options in any order" {
     try testing.expectEqual(@as(usize, 2), options.paths.len);
     try testing.expectEqualStrings("rtl", options.paths[0]);
     try testing.expectEqualStrings("a.sv", options.paths[1]);
-    try testing.expectEqual(@as(?u32, 15), options.unit_limit);
-    try testing.expectEqual(@as(?u32, 3), options.top);
+    try testing.expectEqual(@as(?u32, 15), options.report.unit_limit);
+    try testing.expectEqual(@as(?u32, 3), options.report.top);
     try testing.expectEqual(Format.json, options.format);
 }
 
@@ -214,13 +216,13 @@ test "the limit of a unit has a default, and --no-threshold sets none" {
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const plain = try parse(arena, &.{ "hairball", "a.sv" });
-    try testing.expectEqual(@as(?u32, constants.unit_limit_default), plain.run.unit_limit);
-    try testing.expectEqual(@as(?u32, null), plain.run.container_limit);
+    try testing.expectEqual(@as(?u32, constants.unit_limit_default), plain.run.report.unit_limit);
+    try testing.expectEqual(@as(?u32, null), plain.run.report.container_limit);
     const none = try parse(arena, &.{ "hairball", "--no-threshold", "a.sv" });
-    try testing.expectEqual(@as(?u32, null), none.run.unit_limit);
+    try testing.expectEqual(@as(?u32, null), none.run.report.unit_limit);
     // The last of the two options is the one that holds.
     const last = try parse(arena, &.{ "hairball", "--no-threshold", "--threshold", "20", "a.sv" });
-    try testing.expectEqual(@as(?u32, 20), last.run.unit_limit);
+    try testing.expectEqual(@as(?u32, 20), last.run.report.unit_limit);
 }
 
 test "each --exclude adds a path to leave out" {

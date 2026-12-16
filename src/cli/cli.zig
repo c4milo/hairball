@@ -13,6 +13,10 @@ const files = @import("cli_files.zig");
 
 pub const constants = @import("constants.zig");
 
+/// The least buffer that the writer of `Context.err` may have, in bytes: the logger writes one
+/// record at a time into it.
+pub const err_buffer_len_min = stdx.log.constants.record_len_max;
+
 const Allocator = std.mem.Allocator;
 
 /// Writes the problems of a run to the standard error, one line each.
@@ -29,7 +33,7 @@ pub const Context = struct {
     cwd: std.Io.Dir,
     /// Gets the report.
     out: *std.Io.Writer,
-    /// Gets the problems. Its buffer holds 4096 bytes or more, for the logger.
+    /// Gets the problems. Its buffer holds `err_buffer_len_min` bytes or more.
     err: *std.Io.Writer,
     color: stdx.log.ColorProfile = .none,
 };
@@ -84,14 +88,8 @@ fn score_paths(context: *const Context, options: *const arguments.Options) Error
         try scores.append(context.arena, file_score);
     }
 
-    const report_options: report.Options = .{
-        .all = options.all,
-        .top = options.top,
-        .unit_limit = options.unit_limit,
-        .container_limit = options.container_limit,
-    };
-    try write_report(context, options.format, scores.items, report_options);
-    return exit_status(report.summarize(scores.items, report_options), failures, options.strict);
+    try write_report(context, options.format, scores.items, options.report);
+    return exit_status(report.summarize(scores.items, options.report), failures, options.strict);
 }
 
 fn score_file(context: *const Context, engine: *score.Engine, path: []const u8) !score.FileScore {
