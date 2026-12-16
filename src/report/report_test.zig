@@ -128,6 +128,42 @@ test "the explain report marks each score over its limit" {
     , output.written());
 }
 
+test "a container that scores 0 is listed only with all" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const wires_units = [_]score.Unit{
+        .{ .kind = .assign, .name = "valid", .line = 22, .score = 0, .increments = &.{} },
+    };
+    const wires: score.Container = .{
+        .kind = .module,
+        .name = "wires",
+        .line = 20,
+        .score = 0,
+        .max_unit = 0,
+        .units = &wires_units,
+    };
+    const with_wires = [_]score.FileScore{.{
+        .path = "rtl/decoder.sv",
+        .score = 4,
+        .containers = &(decoder_containers ++ [_]score.Container{wires}),
+        .unparsed = &.{},
+    }};
+
+    inline for (.{ report.write_explain, report.write_table }) |write| {
+        var plain: std.Io.Writer.Allocating = .init(testing.allocator);
+        defer plain.deinit();
+        try write(&plain.writer, arena, &with_wires, .{});
+        try testing.expect(std.mem.indexOf(u8, plain.written(), "module decoder") != null);
+        try testing.expect(std.mem.indexOf(u8, plain.written(), "module wires") == null);
+
+        var all: std.Io.Writer.Allocating = .init(testing.allocator);
+        defer all.deinit();
+        try write(&all.writer, arena, &with_wires, .{ .all = true });
+        try testing.expect(std.mem.indexOf(u8, all.written(), "module wires") != null);
+    }
+}
+
 test "the JSON report parses and holds the limits" {
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();

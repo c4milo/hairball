@@ -95,6 +95,24 @@ test "what is not a frame is charged" {
     });
 }
 
+test "an else if after a frame pays for the level of its block" {
+    try score_test.expect_cases(&.{
+        // The generate `if` costs 1. The block in it starts at level 1, so the `else if`
+        // after the frame costs 2.
+        .{ .name = "a frame in a generate if", .score = 3, .source =
+        \\module t #(parameter bit HAS_Q = 1) (input logic clk, rst_n, en, d, output logic q);
+        \\  if (HAS_Q) begin : g_q
+        \\    always_ff @(posedge clk or negedge rst_n) begin
+        \\      if (!rst_n) q <= 1'b0;
+        \\      else if (en) q <= d;
+        \\    end
+        \\  end
+        \\endmodule
+        \\
+        },
+    });
+}
+
 test "a frame with no begin and end" {
     try score_test.expect_cases(&.{
         .{ .name = "always_ff if", .score = 0, .source =

@@ -248,6 +248,15 @@ test "after two dashes each argument is a path" {
     try testing.expectEqual(Format.table, parsed.run.format);
 }
 
+test "a lone dash is a path" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const parsed = try parse(arena_state.allocator(), &.{ "hairball", "-", "a.sv" });
+    try testing.expect(parsed == .run);
+    try testing.expectEqual(@as(usize, 2), parsed.run.paths.len);
+    try testing.expectEqualStrings("-", parsed.run.paths[0]);
+}
+
 test "help and version stop the reading" {
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();

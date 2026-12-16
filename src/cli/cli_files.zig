@@ -194,6 +194,35 @@ test "a folder gives its source files in order, and a file given twice counts on
     try testing.expectEqual(error.FileNotFound, collected.failures[0].cause);
 }
 
+test "a hidden folder is searched only when it is given by name" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var folder = testing.tmpDir(.{});
+    defer folder.cleanup();
+    try folder.dir.createDirPath(testing.io, "rtl/.cache");
+    try folder.dir.writeFile(testing.io, .{ .sub_path = "rtl/top.sv", .data = "" });
+    try folder.dir.writeFile(testing.io, .{ .sub_path = "rtl/.cache/old.sv", .data = "" });
+
+    const searched = try collect(arena, testing.io, folder.dir, &.{"rtl"}, &.{});
+    try testing.expectEqual(@as(usize, 1), searched.paths.len);
+    try testing.expectEqualStrings("rtl/top.sv", searched.paths[0]);
+
+    const given = try collect(arena, testing.io, folder.dir, &.{"rtl/.cache"}, &.{});
+    try testing.expectEqual(@as(usize, 1), given.paths.len);
+    try testing.expectEqualStrings("rtl/.cache/old.sv", given.paths[0]);
+}
+
+test "a path that is given and is no folder is taken as a file" {
+    // A shell gives a pipe for `<(...)`. /dev/null is a device, which is no regular file too.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const collected = try collect(arena_state.allocator(), testing.io, Dir.cwd(), &.{"/dev/null"}, &.{});
+    try testing.expectEqual(@as(usize, 0), collected.failures.len);
+    try testing.expectEqual(@as(usize, 1), collected.paths.len);
+    try testing.expectEqualStrings("/dev/null", collected.paths[0]);
+}
+
 test "an exclude matches a run of whole names at any depth" {
     const cases = [_]struct { path: []const u8, exclude: []const u8, excluded: bool }{
         .{ .path = "rtl/ip/pll/a.v", .exclude = "ip", .excluded = true },
