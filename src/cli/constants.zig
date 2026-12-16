@@ -6,6 +6,10 @@
 /// and not scored.
 pub const source_len_max = 67_108_864;
 
+/// The highest score that a unit may have when no option sets a limit: choice T1 of
+/// docs/metric.md. `--no-threshold` sets no limit.
+pub const unit_limit_default = 15;
+
 /// The exit status when each file was scored and no score is over a limit.
 pub const exit_ok = 0;
 

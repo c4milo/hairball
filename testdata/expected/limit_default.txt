@@ -1,0 +1,11 @@
+SCORE  UNIT                 CONTAINER          LOCATION
+   16  always_comb p_evict  module cache_ctrl  testdata/limits/default_limit.sv:30
+   15  always_comb p_write  module cache_ctrl  testdata/limits/default_limit.sv:15
+
+TOTAL  UNITS    MAX  CONTAINER          LOCATION
+   31      2     16  module cache_ctrl  testdata/limits/default_limit.sv:2
+
+testdata/limits/default_limit.sv:30: error: [unit-score] always_comb p_evict in module cache_ctrl scored 16 (max 15)
+
+1 files, 1 containers, 2 units, score 31, highest unit 16
+1 units over the limit of 15

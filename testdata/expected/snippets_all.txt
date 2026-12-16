@@ -41,3 +41,4 @@ TOTAL  UNITS    MAX  CONTAINER                  LOCATION
     1      1      1  module case_decoder        testdata/snippets/06_case_decoder.sv:2
 
 15 files, 15 containers, 23 units, score 60, highest unit 10
+0 units over the limit of 15

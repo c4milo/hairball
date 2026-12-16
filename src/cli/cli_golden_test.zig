@@ -20,6 +20,9 @@ const err_capacity = 4096;
 const snippets = "testdata/snippets";
 const broken_file = "testdata/broken/unparsed_region.sv";
 
+/// A file with one unit that scores the default limit and one that scores 1 more.
+const limit_file = "testdata/limits/default_limit.sv";
+
 const Run = struct {
     status: u8,
     out: []const u8,
@@ -68,6 +71,12 @@ const goldens = [_]Golden{
     },
     .{ .file = "fsm_explain.txt", .arguments = &.{ "--explain", "--all", snippets ++ "/07_fsm_next_state.sv" } },
     .{ .file = "broken_explain.txt", .arguments = &.{ "--explain", broken_file } },
+    .{ .file = "limit_default.txt", .arguments = &.{limit_file}, .status = cli.constants.exit_over_limit },
+    .{
+        .file = "limit_explain.txt",
+        .arguments = &.{ "--explain", limit_file },
+        .status = cli.constants.exit_over_limit,
+    },
 };
 
 fn expect_golden(arena: Allocator, file: []const u8, actual: []const u8) !void {
@@ -105,6 +114,10 @@ test "the JSON report is valid JSON with the score of each snippet" {
     try testing.expectEqualStrings("testdata/snippets/01_mux_assign.sv", files[0].object.get("path").?.string);
     try testing.expectEqual(@as(i64, 60), root.get("summary").?.object.get("score").?.integer);
     try testing.expectEqual(@as(i64, 10), root.get("summary").?.object.get("max_unit").?.integer);
+    // No option sets a limit here: the unit has the default one, and the module has none.
+    const limits = root.get("limits").?.object;
+    try testing.expectEqual(@as(i64, cli.constants.unit_limit_default), limits.get("unit").?.integer);
+    try testing.expect(limits.get("module").? == .null);
 }
 
 test "a score over the limit gives status 1, and a score equal to it passes" {
@@ -118,6 +131,11 @@ test "a score over the limit gives status 1, and a score equal to it passes" {
         .{ .arguments = &.{ "--module-threshold", "10", snippets }, .status = cli.constants.exit_ok },
         .{ .arguments = &.{ "--module-threshold", "9", snippets }, .status = cli.constants.exit_over_limit },
         .{ .arguments = &.{ "--json", "--threshold", "0", snippets }, .status = cli.constants.exit_over_limit },
+        // The default limit: 15 passes and 16 does not.
+        .{ .arguments = &.{limit_file}, .status = cli.constants.exit_over_limit },
+        .{ .arguments = &.{ "--threshold", "15", limit_file }, .status = cli.constants.exit_over_limit },
+        .{ .arguments = &.{ "--threshold", "16", limit_file }, .status = cli.constants.exit_ok },
+        .{ .arguments = &.{ "--no-threshold", limit_file }, .status = cli.constants.exit_ok },
     };
     for (cases) |case| {
         const result = try run(arena, case.arguments);

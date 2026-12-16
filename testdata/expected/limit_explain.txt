@@ -1,0 +1,16 @@
+testdata/limits/default_limit.sv  score 31
+  module cache_ctrl  line 2  score 31
+    always_comb p_write  line 15  score 15
+      line 17  +1  if
+      line 18  +2  if  (nesting 1)
+      line 19  +3  if  (nesting 2)
+      line 20  +4  if  (nesting 3)
+      line 21  +5  if  (nesting 4)
+    always_comb p_evict  line 30  score 16  (over the limit of 15)
+      line 32  +1  if
+      line 34  +1  if
+      line 35  +2  if  (nesting 1)
+      line 36  +3  if  (nesting 2)
+      line 37  +4  if  (nesting 3)
+      line 38  +5  if  (nesting 4)
+

@@ -11,7 +11,9 @@ pub const Format = enum { table, explain, json };
 pub const Options = struct {
     /// The files and the folders to score, as given.
     paths: []const []const u8 = &.{},
-    unit_limit: ?u32 = null,
+    /// The highest score that a unit may have. Null sets no limit.
+    unit_limit: ?u32 = constants.unit_limit_default,
+    /// The highest score that a container may have. Null sets no limit.
     container_limit: ?u32 = null,
     top: ?u32 = null,
     format: Format = .table,
@@ -28,7 +30,7 @@ pub const Parsed = union(enum) {
     usage_error: []const u8,
 };
 
-pub const help =
+pub const help = std.fmt.comptimePrint(
     \\hairball scores how hard Verilog and SystemVerilog code is to follow.
     \\
     \\Usage: hairball [options] <file or folder>...
@@ -36,7 +38,8 @@ pub const help =
     \\A folder is searched for files that end in .v, .sv, .vh or .svh.
     \\
     \\Options:
-    \\  --threshold N         exit with status 1 when a unit scores more than N
+    \\  --threshold N         exit with status 1 when a unit scores more than N (default {d})
+    \\  --no-threshold        set no limit for a unit
     \\  --module-threshold N  exit with status 1 when a module scores more than N
     \\  --top N               list the N units with the highest scores
     \\  --all                 list the units and modules that score 0 too
@@ -50,12 +53,13 @@ pub const help =
     \\Exit status: 0 when all is well, 1 when a score is over a limit, 2 for a wrong
     \\argument or a file that could not be read.
     \\
-;
+, .{constants.unit_limit_default});
 
-const Flag = enum { threshold, module_threshold, top, all, explain, json, strict, verbose, version, help };
+const Flag = enum { threshold, no_threshold, module_threshold, top, all, explain, json, strict, verbose, version, help };
 
 const flag_by_name: std.StaticStringMap(Flag) = .initComptime(.{
     .{ "--threshold", .threshold },
+    .{ "--no-threshold", .no_threshold },
     .{ "--module-threshold", .module_threshold },
     .{ "--top", .top },
     .{ "--all", .all },
@@ -125,6 +129,7 @@ fn option(arena: Allocator, options: *Options, rest: *Rest, argument: []const u8
     }
     if (parts.value != null) return try usage_error(arena, "option {s} takes no value", .{parts.name});
     switch (flag) {
+        .no_threshold => options.unit_limit = null,
         .all => options.all = true,
         .explain => options.format = .explain,
         .json => options.format = .json,
@@ -170,6 +175,20 @@ test "paths and options in any order" {
     try testing.expectEqual(@as(?u32, 15), options.unit_limit);
     try testing.expectEqual(@as(?u32, 3), options.top);
     try testing.expectEqual(Format.json, options.format);
+}
+
+test "the limit of a unit has a default, and --no-threshold sets none" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const plain = try parse(arena, &.{ "hairball", "a.sv" });
+    try testing.expectEqual(@as(?u32, constants.unit_limit_default), plain.run.unit_limit);
+    try testing.expectEqual(@as(?u32, null), plain.run.container_limit);
+    const none = try parse(arena, &.{ "hairball", "--no-threshold", "a.sv" });
+    try testing.expectEqual(@as(?u32, null), none.run.unit_limit);
+    // The last of the two options is the one that holds.
+    const last = try parse(arena, &.{ "hairball", "--no-threshold", "--threshold", "20", "a.sv" });
+    try testing.expectEqual(@as(?u32, 20), last.run.unit_limit);
 }
 
 test "after two dashes each argument is a path" {

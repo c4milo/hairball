@@ -1,6 +1,6 @@
 # Cognitive complexity for Verilog and SystemVerilog
 
-Status: draft 4, 2026-12-15. All rule choices are decided (section 9), except the default threshold. The tool that computes this score is `hairball`, and section 8 holds its results on four open-source designs.
+Status: draft 5, 2026-12-15. All choices are decided (section 9), the default threshold included. The tool that computes this score is `hairball`, and section 8 holds its results on four open-source designs.
 
 ## 1. What the score is for
 
@@ -190,7 +190,7 @@ Roll-up:
 - **Container score** = the sum of its units, module scope included. A container is a `module`, `interface`, `program`, `package`, `class` or `checker`.
 - **File score** = the sum of its containers, plus anything at file scope (for example an `` `ifdef `` around a whole module). The report shows what is at file scope as a container named `file`.
 - For each container the report also shows the number of units and the highest unit score. A total of 120 spread over 40 blocks and a total of 120 in two blocks are different problems, and the two extra numbers tell them apart.
-- A threshold applies to a single unit by default. A second, separate limit can apply to the container total.
+- A threshold applies to a single unit. Its default is 15 (choice T1 in section 9), and a score equal to the threshold passes. A second, separate limit can apply to the container total. It has no default.
 
 ## 6. Decisions on the hardware questions
 
@@ -524,7 +524,7 @@ A continuous assignment is a unit, and most of them score 0: Ibex has 1669 and O
 | OpenTitan | 829 | 380 | 1 | 3 | 9 | 16 | 41 | 42 | 13 | 4 |
 | All four | 1527 | 550 | 2 | 5 | 12 | 21 | 71 | 122 | 64 | 28 |
 
-How to read it: in these designs, 9 blocks in 10 score 12 or less. About 1 block in 12 scores more than 15, and about 1 in 24 scores more than 25. This is the input for choice T1 in section 9.
+How to read it: in these designs, 9 blocks in 10 score 12 or less. About 1 block in 12 scores more than 15, and about 1 in 24 scores more than 25. This was the input for choice T1 in section 9. With the default threshold of 15, 122 of the 1527 blocks are over it.
 
 ### Checked by hand
 
@@ -571,7 +571,7 @@ Each row is a decision for the project owner. Sections 4 to 7 assume the recomme
 | V5 | Does `generate` and `` `ifdef `` depth carry into the blocks inside? | (a) Yes, as Sonar does for `#if`. (b) No. They are charged at module scope only and blocks always start at level 0. | (a). It follows the paper. The price is that the same block scores more when it sits inside a `generate`. | Decided 2026-12-15: (a) |
 | R1 | How do units roll up to a module? | (a) Plain sum, with the unit count and highest unit shown next to it. (b) Sum plus a cost per block. | (a). A cost per block would push people toward fewer, larger blocks. | Decided 2026-12-15: (a) |
 | H1 | Do hardware extras add points: a signal assigned in many branches, mixed `=` and `<=`, number of states? | (a) No. (b) Yes, some of them. | (a) for the score. Any of them can become a separate column later if real designs show a need. | Decided 2026-12-15: (a) |
-| T1 | Does the tool ship with a default threshold? | (a) No default until the tool has run on real designs and the spread of scores is known. (b) A fixed number from day one. | (a). The paper gives no number. Sonar's own rule has a default for software, but I could not load the rule page on 2026-12-15 to confirm the value, so it is not quoted here. | Deferred until the tool has run on real designs |
+| T1 | Does the tool ship with a default threshold? | (a) No default until the tool has run on real designs and the spread of scores is known. (b) A fixed number from day one. | (a). The paper gives no number. Sonar's own rule has a default for software, but I could not load the rule page on 2026-12-15 to confirm the value, so it is not quoted here. | Decided 2026-12-15: (a), and after the run of section 8 the default is 15 for a unit. The container total has no default |
 
 ## 10. What the score does not measure
 
