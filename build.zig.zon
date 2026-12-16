@@ -1,6 +1,6 @@
 .{
     .name = .hairball,
-    .version = "0.1.1",
+    .version = "0.2.0",
     .fingerprint = 0xb272594c7312e90b,
     .minimum_zig_version = "0.16.0",
     .dependencies = .{

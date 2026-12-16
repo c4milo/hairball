@@ -13,7 +13,7 @@ Use it to:
 - see which lines make a block hard to follow
 
 > [!NOTE]
-> hairball is a prototype, version 0.1.1. The scoring rules are stable and tested. The command line may still change.
+> hairball is a prototype, version 0.2.0. The scoring rules are stable and tested. The command line may still change.
 
 ## Quick start
 
@@ -355,7 +355,7 @@ hairball --json testdata/snippets/01_mux_assign.sv
 ```json
 {
   "tool": "hairball",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "limits": {
     "unit": 15,
     "module": null
