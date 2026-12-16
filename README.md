@@ -1,20 +1,219 @@
 # hairball
 
-hairball is a linter for Verilog and SystemVerilog. It gives each block of code a cognitive complexity score: a number for how hard the block is for a person to follow.
+hairball is a linter for Verilog and SystemVerilog. It gives each block of code a cognitive complexity score, a number for how hard the block is for a person to follow. It ranks the blocks, and it exits with an error when one of them is over a limit.
 
-Status: prototype, version 0.1.0. The rules are stable and tested. The command line may still change.
+![hairball scores the one large block of a UART receiver at 45 and reports it as an error. After a cleanup of the same receiver, the highest block scores 10 and hairball reports no error.](docs/demo/hairball.gif)
+
+The demo runs hairball on the two versions of the [example](#example-clean-up-a-block-that-scores-45) in this repository.
+
+Use it to:
+
+- find the blocks that deserve a second look in a code review
+- keep new code under a limit in CI
+- see which lines make a block hard to follow
+
+> [!NOTE]
+> hairball is a prototype, version 0.1.0. The scoring rules are stable and tested. The command line may still change.
+
+## Quick start
+
+You need [Zig](https://ziglang.org/download/) 0.16. hairball is developed and tested on macOS. Other systems are untested.
+
+```bash
+zig build -Drelease
+```
+
+The build writes the program to `zig-out/bin/hairball`. Copy it to a folder on your `PATH`, or call it by that path. The first build downloads the packages that `build.zig.zon` pins: the tree-sitter library and its Zig bindings, the SystemVerilog grammar, and stdx.
+
+Give hairball files or folders. It searches a folder for files that end in `.v`, `.sv`, `.vh` or `.svh`. This repository has a module to try it on:
+
+```bash
+hairball examples/before
+```
+
+```text
+SCORE  UNIT       CONTAINER       LOCATION
+   45  always_ff  module uart_rx  examples/before/uart_rx.sv:63
+
+TOTAL  UNITS    MAX  CONTAINER       LOCATION
+   45      3     45  module uart_rx  examples/before/uart_rx.sv:17
+
+examples/before/uart_rx.sv:63: error: [unit-score] always_ff in module uart_rx scored 45 (max 15)
+
+1 files, 1 containers, 3 units, score 45, highest unit 45
+1 units over the limit of 15
+```
+
+The report has three parts:
+
+1. The first table ranks the blocks, highest score first. `LOCATION` is the file and the line where the block starts.
+2. The second table ranks the modules by the sum of their blocks.
+3. Each `error:` line names a block that scores more than the limit, which is 15 unless you change it. When there is such a line, hairball exits with status 1.
+
+Then point it at your own code: `hairball path/to/rtl`.
+
+## Example: clean up a block that scores 45
+
+`examples/` holds one module in two versions. The module is a UART receiver, the circuit that turns the bits on a serial line into bytes. Both versions have the same ports, and they behave the same in every clock cycle.
+
+### Before: one block does everything
+
+[examples/before/uart_rx.sv](examples/before/uart_rx.sv) is written the way such a module often grows. One `always_ff` block holds the state machine, the bit timer, the shift register and the error flags. hairball scores that block 45, three times the limit.
+
+Here is the part of the block that receives the data bits. The comments are added for this page. They show the points that `hairball --explain` lists for each line.
+
+```systemverilog
+end else if (state == DATA) begin        // +1
+  if (clk_cnt == FULL_BIT) begin         // +2  (nesting 1)
+    clk_cnt <= '0;
+    if (bit_cnt < 4'd8) begin            // +3  (nesting 2)
+      shift   <= {rx_q, shift[7:1]};
+      parity  <= parity ^ rx_q;
+      bit_cnt <= bit_cnt + 1'b1;
+      if (bit_cnt == 4'd7) begin         // +4  (nesting 3)
+        if (!parity_en) begin            // +5  (nesting 4)
+          state <= STOP;
+        end
+      end
+    end else begin                       // +1
+      if (rx_q != parity) begin          // +4  (nesting 3)
+        parity_err <= 1'b1;
+      end
+      state <= STOP;
+    end
+  end else begin                         // +1
+    clk_cnt <= clk_cnt + 1'b1;
+  end
+```
+
+These 21 lines add 21 of the 45 points. Try to answer one question from them: when does the receiver leave the `DATA` state? The answer is spread over five conditions, each inside the one before, and over two places that assign `state`.
+
+### After: each condition has a name
+
+[examples/after/uart_rx.sv](examples/after/uart_rx.sv) gives each condition a name and each job a block of its own. The same question now has a one-line answer, `DATA: if (data_end) state <= STOP;`, and the state machine reads as one line for each state:
+
+```systemverilog
+assign sample   = (state == DATA) && full_bit;
+assign data_bit = (bit_cnt < 4'd8);
+assign last_bit = !data_bit || (bit_cnt == 4'd7 && !parity_en);
+assign data_end = sample && last_bit;
+
+// One line for each state: what ends it, and what comes next.
+always_ff @(posedge clk or negedge rst_n) begin : p_state
+  if (!rst_n) begin
+    state <= IDLE;
+  end else begin
+    case (state)
+      IDLE:  if (rx_fall)       state <= START;
+      START: if (start_ok)      state <= DATA;
+             else if (half_bit) state <= IDLE;
+      DATA:  if (data_end)      state <= STOP;
+      STOP:  if (full_bit)      state <= IDLE;
+      default:                  state <= IDLE;
+    endcase
+  end
+end
+```
+
+```bash
+hairball examples/after
+```
+
+```text
+SCORE  UNIT               CONTAINER       LOCATION
+   10  always_ff p_state  module uart_rx  examples/after/uart_rx.sv:98
+    6  always_ff p_flags  module uart_rx  examples/after/uart_rx.sv:130
+    3  always_ff p_shift  module uart_rx  examples/after/uart_rx.sv:114
+    2  assign last_bit    module uart_rx  examples/after/uart_rx.sv:69
+    2  always_ff p_timer  module uart_rx  examples/after/uart_rx.sv:89
+    1  assign rx_fall     module uart_rx  examples/after/uart_rx.sv:64
+    1  assign start_ok    module uart_rx  examples/after/uart_rx.sv:65
+    1  assign sample      module uart_rx  examples/after/uart_rx.sv:66
+    1  assign stop_end    module uart_rx  examples/after/uart_rx.sv:67
+    1  assign data_end    module uart_rx  examples/after/uart_rx.sv:70
+    1  assign frame_ok    module uart_rx  examples/after/uart_rx.sv:71
+
+TOTAL  UNITS    MAX  CONTAINER       LOCATION
+   29     16     10  module uart_rx  examples/after/uart_rx.sv:17
+
+1 files, 1 containers, 16 units, score 29, highest unit 10
+0 units over the limit of 15
+```
+
+|                            | Before | After |
+|:---------------------------|-------:|------:|
+| Highest unit               |     45 |    10 |
+| Units over the limit of 15 |      1 |     0 |
+| Units that score 1 or more |      1 |    11 |
+| Total of the module        |     45 |    29 |
+| Exit status                |      1 |     0 |
+
+The total is still 29. The receiver does the same work, so its conditions are still in the code. They are now spread over 11 units, and no condition sits more than one level deep. A reader can check each unit alone.
+
+The cleanup also has a cost that the score does not show: a reader now follows named signals from one unit to the next. [What the score cannot tell you](#what-the-score-cannot-tell-you) has more on that.
+
+The cleanup was written by hand. hairball pointed at the block, and `--explain` showed which lines carry the points.
+
+### Check that both versions behave the same
+
+A cleanup is only safe when the behaviour stays the same. [examples/uart_rx_tb.sv](examples/uart_rx_tb.sv) is a testbench, a program that drives the receiver in a simulator. It does two things:
+
+- It checks the receiver: each of the 256 bytes in each parity mode, a sender whose clock is a little slow or fast, frames that must fail, a glitch on the line, and a reset in the middle of a frame.
+- It sends 4000 random frames with noise and resets between them, and prints each change of the outputs with its clock cycle.
+
+Run it once with each version and compare what the two runs print. These commands use [Icarus Verilog](https://steveicarus.github.io/iverilog/), version 13.0:
+
+```bash
+iverilog -g2012 -o before.vvp examples/uart_rx_tb.sv examples/before/uart_rx.sv
+iverilog -g2012 -o after.vvp examples/uart_rx_tb.sv examples/after/uart_rx.sv
+vvp before.vvp > before.txt
+vvp after.vvp > after.txt
+cmp before.txt after.txt && tail -n 1 after.txt
+```
+
+```text
+PASS: 3607 bytes received, every check held
+```
+
+`cmp` prints nothing when the two files are equal. Each holds 11512 lines.
+
+## Read the report
+
+The report uses two terms.
+
+A **unit** is the smallest piece of code with a score of its own. The intro of this page calls it a block.
+
+| Unit | Shown as |
+|:---|:---|
+| `always`, `always_ff`, `always_comb`, `always_latch` block | the keyword and the label of the block: `always_ff p_state` |
+| `initial`, `final` block | the keyword |
+| `function`, `task` | `function clamp`, `task wait_for_ack` |
+| `assign x = ...;` and `wire x = ...;` | `assign x` |
+| Everything else in a module that can score: `generate` constructs, `` `ifdef ``, expressions in the port lists of instances | `module scope` |
+
+A **container** is what holds units: a `module`, `interface`, `program`, `package`, `class` or `checker`. Code outside all of them is listed under a container named `file`.
+
+The second table has one row for each container:
+
+| Column | Meaning |
+|:---|:---|
+| `TOTAL` | the sum of the scores of its units |
+| `UNITS` | how many units it holds |
+| `MAX` | the score of its highest unit |
+
+Read the three together. A total of 120 spread over 40 units and a total of 120 in two units are different problems.
+
+Units and containers that score 0 are left out. Pass `--all` to list them.
 
 ## What the score means
 
-The score counts the things a reader has to keep in mind to follow a block:
+The score counts the things a reader has to keep in mind to follow a unit:
 
 - Each `if`, `case`, loop and `? :` adds 1.
 - Each of those adds 1 more for every level of nesting it sits in. An `if` inside an `if` inside a `case` adds 3.
 - `else` and `else if` add 1, with nothing extra for nesting.
 - A run of `&&` or `||` adds 1. A change from one to the other adds 1 more.
 - Straight-line code adds nothing. A module with 30 plain registers and 30 plain assignments scores 0.
-
-The method is Sonar's Cognitive Complexity (G. Ann Campbell, SonarSource), adapted to hardware code. A few rules are different because RTL is different. For example, the reset `if` / `else` that wraps almost every clocked block is free, and a `generate` or an `` `ifdef `` counts as a branch. [docs/metric.md](docs/metric.md) has every rule, the reason for it, and 15 worked examples.
 
 A small example. Four conditions, each inside the one before:
 
@@ -31,146 +230,149 @@ always_ff @(posedge clk) begin
 end
 ```
 
-This block scores 10. The same logic as `if (valid && !busy && addr_hit && write)` scores 2.
+This unit scores 10. The same logic written as `if (valid && !busy && addr_hit && write)` scores 2.
 
-### What gets a score
+The method is Sonar's Cognitive Complexity[^paper], adapted to hardware code. A few rules differ because hardware code differs from software. For example, the reset `if` / `else` that wraps almost every clocked block is free, and a `generate` or an `` `ifdef `` counts as a branch. [docs/metric.md](docs/metric.md) has every rule, the reason for it, and 15 worked examples.
 
-A unit is the smallest thing with a score of its own:
+### What counts as a high score
 
-| Unit | Shown as |
-|---|---|
-| `always`, `always_ff`, `always_comb`, `always_latch` block | the keyword and the block label: `always_ff p_count` |
-| `initial`, `final` block | the keyword |
-| `function`, `task` | `function clamp`, `task wait_for_ack` |
-| `assign x = ...;` and `wire x = ...;` | `assign x` |
-| Everything else in a module that can score: `generate` constructs, `` `ifdef ``, expressions in instance port lists | `module scope` |
+hairball was run on four open-source designs: PicoRV32, SERV, Ibex and part of OpenTitan. Leaving out `assign` statements, they hold 1527 units:
 
-The score of a module is the sum of its units. The report also shows how many units the module has and the highest one. A total of 120 spread over 40 blocks and a total of 120 in two blocks are different problems.
-
-### How to read the numbers
-
-hairball was run on four open-source designs: PicoRV32, SERV, Ibex and part of OpenTitan. Leaving out plain assignments, they hold 1527 blocks:
-
-- Half of the blocks score 2 or less.
+- Half of them score 2 or less.
 - 9 in 10 score 12 or less.
 - About 1 in 12 scores more than 15, and about 1 in 24 scores more than 25.
 - The highest is 447: the main state machine of PicoRV32, one `always` block of about 570 lines.
 
-Section 8 of [docs/metric.md](docs/metric.md) has the full tables. hairball has no default limit yet. You choose one with `--threshold`.
+The default limit is 15. Expect hairball to report some units the first time you run it on an existing design. Section 8 of [docs/metric.md](docs/metric.md) has the full tables.
 
-## Build
+## Use it
 
-You need [Zig](https://ziglang.org) 0.16.
+### Set the limit
 
-```bash
-zig build -Drelease
-```
-
-The program is `zig-out/bin/hairball`. The first build downloads the packages that `build.zig.zon` pins: the tree-sitter library and its Zig bindings, the SystemVerilog grammar, and stdx.
-
-## Run
-
-Give it files or folders. A folder is searched for files that end in `.v`, `.sv`, `.vh` or `.svh`.
+A unit may score 15 by default. A score equal to the limit passes.
 
 ```bash
-hairball rtl/
+hairball --threshold 20 examples/before          # a unit may score 20
+hairball --no-threshold examples/before          # report the scores and set no limit
+hairball --module-threshold 40 examples/before   # also limit the total of each container
 ```
+
+A unit over the limit prints one line in the form a compiler uses for an error, so an editor or a CI log can link to the file and line:
 
 ```text
-SCORE  UNIT         CONTAINER              LOCATION
-   10  always_ff    module nested_ifs      rtl/nested_ifs.sv:13
-    9  always_comb  module fsm_next_state  rtl/fsm_next_state.sv:14
-    1  assign y     module mux_assign      rtl/mux_assign.sv:8
-
-TOTAL  UNITS    MAX  CONTAINER              LOCATION
-   10      1     10  module nested_ifs      rtl/nested_ifs.sv:2
-    9      3      9  module fsm_next_state  rtl/fsm_next_state.sv:2
-    1      1      1  module mux_assign      rtl/mux_assign.sv:2
-
-3 files, 3 containers, 5 units, score 20, highest unit 10
+examples/before/uart_rx.sv:63: error: [unit-score] always_ff in module uart_rx scored 45 (max 15)
 ```
 
-The first table ranks the units. The second ranks the modules, interfaces, packages and classes by their totals. Units and modules that score 0 are left out unless you pass `--all`.
-
-### Options
-
-| Option | What it does |
-|---|---|
-| `--threshold N` | exit with status 1 when a unit scores more than N |
-| `--module-threshold N` | exit with status 1 when a module scores more than N |
-| `--top N` | list only the N units with the highest scores |
-| `--all` | list the units and modules that score 0 too |
-| `--explain` | list each increment of each score, with its line |
-| `--json` | write the report as JSON |
-| `--strict` | exit with status 2 when part of a file did not parse |
-| `--verbose` | log each file as it is scored |
-| `--version` | print the version |
-| `-h`, `--help` | print the help |
-
-### Where a score comes from
-
-`--explain` lists every point:
-
-```bash
-hairball --explain rtl/fsm_next_state.sv
-```
+A container over `--module-threshold` prints the same kind of line with `[module-score]`:
 
 ```text
-rtl/fsm_next_state.sv  score 9
-  module fsm_next_state  line 2  score 9
-    always_comb  line 14  score 9
-      line 16  +1  case
-      line 18  +2  if  (nesting 1)
-      line 22  +2  if  (nesting 1)
-      line 22  +1  &&
-      line 24  +1  else if
-      line 28  +2  if  (nesting 1)
-```
-
-### Limits and exit status
-
-```bash
-hairball --threshold 8 rtl/
-```
-
-A unit over the limit prints a line in the form a compiler uses for an error, so an editor or a CI log can link to it:
-
-```text
-rtl/nested_ifs.sv:13: error: [unit-score] always_ff in module nested_ifs scored 10 (max 8)
+examples/before/uart_rx.sv:17: error: [module-score] module uart_rx scored 45 (max 40)
 ```
 
 | Exit status | Meaning |
-|---|---|
+|:---:|:---|
 | 0 | every file was scored, and no score is over a limit |
-| 1 | a unit or a module is over its limit |
+| 1 | a unit or a container is over its limit |
 | 2 | a wrong argument, a file that could not be read, or with `--strict` a file with a region that did not parse |
 
-A score equal to the limit passes.
+In CI, run hairball as one step of the job. Any status other than 0 fails the step.
 
-### JSON
+### See where a score comes from
 
-`--json` writes one object: the tool and its version, the limits, the totals, then each file with its containers, units and increments.
+`--explain` lists every point of every score with its line. A score over its limit is marked.
+
+```bash
+hairball --explain examples/before/uart_rx.sv
+```
+
+```text
+examples/before/uart_rx.sv  score 45
+  module uart_rx  line 17  score 45
+    always_ff  line 63  score 45  (over the limit of 15)
+      line 64  +0  reset frame
+      line 76  +1  if
+      line 77  +2  if  (nesting 1)
+      line 77  +1  &&
+      line 81  +1  else if
+      line 82  +2  if  (nesting 1)
+      line 83  +3  if  (nesting 2)
+      line 90  +1  else
+      line 93  +1  else
+      line 96  +1  else if
+      line 97  +2  if  (nesting 1)
+      line 99  +3  if  (nesting 2)
+      line 103  +4  if  (nesting 3)
+      line 104  +5  if  (nesting 4)
+      line 108  +1  else
+      line 109  +4  if  (nesting 3)
+      line 114  +1  else
+      line 117  +1  else
+      line 118  +2  if  (nesting 1)
+      line 120  +3  if  (nesting 2)
+      line 121  +4  if  (nesting 3)
+      line 125  +1  else
+      line 128  +1  else
+```
+
+The line `+0  reset frame` is the reset `if` / `else` around the block. It is free, and the code inside it starts again at nesting 0.
+
+### Read the report from a script
+
+`--json` writes one object: the tool and its version, the limits, the totals, then each file with its containers, its units and their increments. The exit status is the same as for the table.
+
+```bash
+hairball --json testdata/snippets/01_mux_assign.sv
+```
+
+<details>
+<summary>The JSON for a file with one unit</summary>
 
 ```json
 {
   "tool": "hairball",
   "version": "0.1.0",
-  "limits": { "unit": 25, "module": null },
-  "summary": { "files": 1, "containers": 1, "units": 1, "score": 1, "max_unit": 1,
-               "unparsed_files": 0, "units_over_limit": 0, "containers_over_limit": 0 },
+  "limits": {
+    "unit": 15,
+    "module": null
+  },
+  "summary": {
+    "files": 1,
+    "containers": 1,
+    "units": 1,
+    "score": 1,
+    "max_unit": 1,
+    "unparsed_files": 0,
+    "units_over_limit": 0,
+    "containers_over_limit": 0
+  },
   "files": [
     {
-      "path": "rtl/mux_assign.sv",
+      "path": "testdata/snippets/01_mux_assign.sv",
       "score": 1,
       "unparsed": [],
       "containers": [
         {
-          "kind": "module", "name": "mux_assign", "line": 2, "score": 1, "max_unit": 1,
+          "kind": "module",
+          "name": "mux_assign",
+          "line": 2,
+          "score": 1,
+          "max_unit": 1,
           "over_limit": false,
           "units": [
             {
-              "kind": "assign", "name": "y", "line": 8, "score": 1, "over_limit": false,
-              "increments": [ { "line": 8, "cost": 1, "nesting": 0, "what": "?:" } ]
+              "kind": "assign",
+              "name": "y",
+              "line": 8,
+              "score": 1,
+              "over_limit": false,
+              "increments": [
+                {
+                  "line": 8,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "?:"
+                }
+              ]
             }
           ]
         }
@@ -180,12 +382,32 @@ A score equal to the limit passes.
 }
 ```
 
+</details>
+
+### Options
+
+| Option | What it does | Default |
+|:---|:---|:---|
+| `--threshold N` | exit with status 1 when a unit scores more than N | 15 |
+| `--no-threshold` | set no limit for a unit | |
+| `--module-threshold N` | exit with status 1 when a container scores more than N | no limit |
+| `--top N` | list only the N units with the highest scores. The table of containers stays whole | every unit |
+| `--all` | list the units and containers that score 0 too | |
+| `--explain` | list each increment of each score, with its line | |
+| `--json` | write the report as JSON | |
+| `--strict` | exit with status 2 when part of a file did not parse | |
+| `--verbose` | log each file as it is scored | |
+| `--version` | print the version | |
+| `-h`, `--help` | print the help | |
+
+When `--threshold` and `--no-threshold` are both given, the last one holds.
+
 ## What the score cannot tell you
 
-A low score does not mean that the code is good. It means that the code has few branches to hold in mind. The score leaves these out:
+A low score says that a unit has few branches to hold in mind. It says nothing about the rest:
 
-- **Whether the hardware is correct, fast or small.** It reads the shape of the code and nothing else.
-- **How blocks interact.** Fifty simple blocks that read and write each other's signals can be harder than one big block. Each block is scored alone.
+- **Whether the hardware is correct, fast or small.** hairball reads the shape of the code and nothing else.
+- **How units interact.** Fifty simple blocks that read and write each other's signals can be harder than one big block. Each unit is scored alone.
 - **Data path difficulty.** A block of arithmetic with no branches scores 0, even when the arithmetic is subtle.
 - **Timing.** Clock domain crossings and pipeline depth are invisible to it.
 - **Bit widths and types.** hairball reads syntax and does not compile the design. So it cannot tell a one-bit flag from a 32-bit mask, and `&` and `|` count only where a condition is expected.
@@ -195,7 +417,8 @@ A low score does not mean that the code is good. It means that the code has few 
 - **Names, comments and layout.** Bad names make any score look better than the code reads.
 - **Size.** A long block with no branches scores low.
 
-hairball does not run the preprocessor. Where a macro or an `` `ifdef `` breaks the syntax of a file, the parser cannot read those lines. For example, a macro in the place of a module name, or an `` `ifdef `` in the middle of a port list. hairball then warns, lists the lines under `--explain`, gives them no score and scores the rest of the file. With `--strict` this is an error. In the four designs above, 51 lines in 14 files of 300 did not parse.
+> [!WARNING]
+> hairball does not run the preprocessor. Where a macro or an `` `ifdef `` breaks the syntax of a file, the parser cannot read those lines. Two examples are a macro in the place of a module name and an `` `ifdef `` in the middle of a port list. hairball then warns, gives those lines no score and scores the rest of the file. `--explain` lists the lines. With `--strict` this is an error. In the four designs above, 51 lines in 14 files of 300 did not parse.
 
 ## Develop
 
@@ -206,22 +429,37 @@ zig build test
 This runs everything a change has to pass:
 
 - The tests of each module. `zig build test-score` and the like run one module alone.
-- A comparison of what the program prints for `testdata/` with the stored expected results in `testdata/expected/`. After a change of behaviour, `zig build test -Dupdate-golden` writes them again. Read the diff before you commit it.
+- A comparison of what the program prints for `testdata/` and `examples/` with the stored expected results in `testdata/expected/`. After a change of behaviour, `zig build test -Dupdate-golden` writes them again. Read the diff before you commit it.
 - The lint and the cognitive complexity limit of [pepegrillo](https://github.com/c4milo/pepegrillo) over hairball's own Zig code. A function scores 15 or less, a file holds 500 lines or less, a number over 1 has a name, and a module imports another by its name. `tools/lint.zig` holds the rules and their settings.
 - The format check, `zig fmt`.
 
 Commit messages are [Conventional Commits](https://www.conventionalcommits.org): `type(scope): description`, for example `feat(score): count generate loops`. `zig build lint-commits` checks the commits of a branch, and `zig build hooks` installs a pre-push hook that does the same. `tools/commit_lint.zig` lists the scopes.
 
+### Keep the example and the demo in step
+
+Three places show what hairball prints for `examples/`: this page, the GIF, and the files `testdata/expected/example_*.txt`. `zig build test` checks the last of the three. When it reports a change there, update the samples on this page and the two scenes in `docs/demo/compositions/`, which hold a copy of the code and of the report.
+
+`docs/demo/` is a [HyperFrames](https://github.com/heygen-com/hyperframes) project: HTML that renders to video. To render the GIF again you need Node.js 22 or later and FFmpeg:
+
+```bash
+npx hyperframes@0.9.52 render docs/demo --format gif --fps 15 -o docs/demo/hairball.gif
+```
+
+`npx` downloads HyperFrames the first time. The render also needs the network: the page loads the GSAP animation library from the jsDelivr CDN, and HyperFrames fetches the JetBrains Mono font from Google Fonts.
+
 ### Layout
 
 | Path | What is there |
-|---|---|
+|:---|:---|
 | `docs/metric.md` | the rules of the score and the worked examples |
+| `docs/demo/` | the GIF at the top of this page and its source |
+| `examples/` | a UART receiver before and after a cleanup, and its testbench. Written for this project |
 | `src/prefilter/` | blanks the arguments of macro calls before the parser sees the file |
 | `src/score/` | the scorer: one walk over the syntax tree of a file |
 | `src/report/` | the table, the `--explain` list and the JSON |
 | `src/cli/` | the arguments, the search for files and the exit status |
 | `testdata/snippets/` | the 15 examples of `docs/metric.md`, written for this project |
+| `testdata/limits/` | a file with one unit at the default limit and one unit over it |
 | `testdata/expected/` | the stored expected results |
 | `tools/` | hairball's settings for pepegrillo's lint, complexity score and commit linter |
 
@@ -230,5 +468,7 @@ Commit messages are [Conventional Commits](https://www.conventionalcommits.org):
 hairball is under the [Apache License 2.0](LICENSE).
 
 - The parser is [tree-sitter](https://github.com/tree-sitter/tree-sitter) with [tree-sitter-systemverilog](https://github.com/gmlarumbe/tree-sitter-systemverilog) by Gonzalo M. Larumbe. Both are under the MIT license.
-- The method is from "Cognitive Complexity: a new way of measuring understandability" by G. Ann Campbell, SonarSource.
 - The designs of section 8 of `docs/metric.md` are not part of this repository. That section names each one with its license and its commit.
+- The demo is rendered with [HyperFrames](https://github.com/heygen-com/hyperframes) and set in JetBrains Mono.
+
+[^paper]: G. Ann Campbell, "Cognitive Complexity: a new way of measuring understandability", SonarSource, version 1.7, 29 August 2023.

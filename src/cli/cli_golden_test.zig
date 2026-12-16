@@ -23,6 +23,10 @@ const broken_file = "testdata/broken/unparsed_region.sv";
 /// A file with one unit that scores the default limit and one that scores 1 more.
 const limit_file = "testdata/limits/default_limit.sv";
 
+/// The example of the README: a UART receiver as one clocked block, and after a cleanup.
+const example_before = "examples/before";
+const example_after = "examples/after";
+
 const Run = struct {
     status: u8,
     out: []const u8,
@@ -75,6 +79,14 @@ const goldens = [_]Golden{
     .{
         .file = "limit_explain.txt",
         .arguments = &.{ "--explain", limit_file },
+        .status = cli.constants.exit_over_limit,
+    },
+    // The README and docs/demo show these three. When one changes, change them too.
+    .{ .file = "example_before.txt", .arguments = &.{example_before}, .status = cli.constants.exit_over_limit },
+    .{ .file = "example_after.txt", .arguments = &.{example_after} },
+    .{
+        .file = "example_before_explain.txt",
+        .arguments = &.{ "--explain", example_before ++ "/uart_rx.sv" },
         .status = cli.constants.exit_over_limit,
     },
 };

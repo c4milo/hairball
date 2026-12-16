@@ -1,0 +1,180 @@
+<!--
+  The "before" scene of the demo: the receiver as one clocked block in an editor, and hairball in a terminal panel.
+
+  The code lines are a copy of examples/before/uart_rx.sv. The terminal lines are what
+  hairball 0.1.0 prints for `hairball examples/before` at the root of this repository, which is also
+  testdata/expected/example_before.txt. When either changes, copy the new lines here.
+-->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    #before-term {
+      height: 386px;
+    }
+  </style>
+  <div id="root" data-composition-id="before" data-width="1280" data-height="890">
+    <div class="tabs" data-layout-ignore>
+      <span class="file">examples/before/uart_rx.sv</span>
+      <span class="tag tag-before"><span class="name">BEFORE</span><span class="score" id="before-score">highest score 45</span></span>
+    </div>
+    <div class="code" data-layout-allow-overflow data-layout-ignore>
+      <div id="before-lines">
+        <span class="cl"><i class="no">63</i>  <b class="kw">always_ff</b> @(<b class="kw">posedge</b> clk <b class="kw">or</b> <b class="kw">negedge</b> rst_n) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">64</i>    <b class="kw">if</b> (!rst_n) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">65</i>      state      &lt;= IDLE;</span>
+        <span class="cl"><i class="no">66</i>      clk_cnt    &lt;= <b class="num">&#x27;0</b>;</span>
+        <span class="cl"><i class="no">67</i>      bit_cnt    &lt;= <b class="num">&#x27;0</b>;</span>
+        <span class="cl"><i class="no">68</i>      shift      &lt;= <b class="num">&#x27;0</b>;</span>
+        <span class="cl"><i class="no">69</i>      parity     &lt;= <b class="num">1&#x27;b0</b>;</span>
+        <span class="cl"><i class="no">70</i>      data       &lt;= <b class="num">&#x27;0</b>;</span>
+        <span class="cl"><i class="no">71</i>      valid      &lt;= <b class="num">1&#x27;b0</b>;</span>
+        <span class="cl"><i class="no">72</i>      frame_err  &lt;= <b class="num">1&#x27;b0</b>;</span>
+        <span class="cl"><i class="no">73</i>      parity_err &lt;= <b class="num">1&#x27;b0</b>;</span>
+        <span class="cl"><i class="no">74</i>    <b class="kw">end</b> <b class="kw">else</b> <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">75</i>      valid &lt;= <b class="num">1&#x27;b0</b>;</span>
+        <span class="cl"><i class="no">76</i>      <b class="kw">if</b> (state == IDLE) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">77</i>        <b class="kw">if</b> (rx_prev &amp;&amp; !rx_q) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">78</i>          state   &lt;= START;</span>
+        <span class="cl"><i class="no">79</i>          clk_cnt &lt;= <b class="num">&#x27;0</b>;</span>
+        <span class="cl"><i class="no">80</i>        <b class="kw">end</b></span>
+        <span class="cl"><i class="no">81</i>      <b class="kw">end</b> <b class="kw">else</b> <b class="kw">if</b> (state == START) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">82</i>        <b class="kw">if</b> (clk_cnt == HALF_BIT) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">83</i>          <b class="kw">if</b> (!rx_q) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">84</i>            state      &lt;= DATA;</span>
+        <span class="cl"><i class="no">85</i>            clk_cnt    &lt;= <b class="num">&#x27;0</b>;</span>
+        <span class="cl"><i class="no">86</i>            bit_cnt    &lt;= <b class="num">&#x27;0</b>;</span>
+        <span class="cl"><i class="no">87</i>            parity     &lt;= parity_odd;</span>
+        <span class="cl"><i class="no">88</i>            frame_err  &lt;= <b class="num">1&#x27;b0</b>;</span>
+        <span class="cl"><i class="no">89</i>            parity_err &lt;= <b class="num">1&#x27;b0</b>;</span>
+        <span class="cl"><i class="no">90</i>          <b class="kw">end</b> <b class="kw">else</b> <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">91</i>            state &lt;= IDLE;</span>
+        <span class="cl"><i class="no">92</i>          <b class="kw">end</b></span>
+        <span class="cl"><i class="no">93</i>        <b class="kw">end</b> <b class="kw">else</b> <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">94</i>          clk_cnt &lt;= clk_cnt + <b class="num">1&#x27;b1</b>;</span>
+        <span class="cl"><i class="no">95</i>        <b class="kw">end</b></span>
+        <span class="cl"><i class="no">96</i>      <b class="kw">end</b> <b class="kw">else</b> <b class="kw">if</b> (state == DATA) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">97</i>        <b class="kw">if</b> (clk_cnt == FULL_BIT) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">98</i>          clk_cnt &lt;= <b class="num">&#x27;0</b>;</span>
+        <span class="cl"><i class="no">99</i>          <b class="kw">if</b> (bit_cnt &lt; <b class="num">4&#x27;d8</b>) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">100</i>            shift   &lt;= {rx_q, shift[<b class="num">7</b>:<b class="num">1</b>]};</span>
+        <span class="cl"><i class="no">101</i>            parity  &lt;= parity ^ rx_q;</span>
+        <span class="cl"><i class="no">102</i>            bit_cnt &lt;= bit_cnt + <b class="num">1&#x27;b1</b>;</span>
+        <span class="cl"><i class="no">103</i>            <b class="kw">if</b> (bit_cnt == <b class="num">4&#x27;d7</b>) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">104</i>              <b class="kw">if</b> (!parity_en) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">105</i>                state &lt;= STOP;</span>
+        <span class="cl"><i class="no">106</i>              <b class="kw">end</b></span>
+        <span class="cl"><i class="no">107</i>            <b class="kw">end</b></span>
+        <span class="cl"><i class="no">108</i>          <b class="kw">end</b> <b class="kw">else</b> <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">109</i>            <b class="kw">if</b> (rx_q != parity) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">110</i>              parity_err &lt;= <b class="num">1&#x27;b1</b>;</span>
+        <span class="cl"><i class="no">111</i>            <b class="kw">end</b></span>
+        <span class="cl"><i class="no">112</i>            state &lt;= STOP;</span>
+        <span class="cl"><i class="no">113</i>          <b class="kw">end</b></span>
+        <span class="cl"><i class="no">114</i>        <b class="kw">end</b> <b class="kw">else</b> <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">115</i>          clk_cnt &lt;= clk_cnt + <b class="num">1&#x27;b1</b>;</span>
+        <span class="cl"><i class="no">116</i>        <b class="kw">end</b></span>
+        <span class="cl"><i class="no">117</i>      <b class="kw">end</b> <b class="kw">else</b> <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">118</i>        <b class="kw">if</b> (clk_cnt == FULL_BIT) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">119</i>          state &lt;= IDLE;</span>
+        <span class="cl"><i class="no">120</i>          <b class="kw">if</b> (rx_q) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">121</i>            <b class="kw">if</b> (!parity_err) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">122</i>              data  &lt;= shift;</span>
+        <span class="cl"><i class="no">123</i>              valid &lt;= <b class="num">1&#x27;b1</b>;</span>
+        <span class="cl"><i class="no">124</i>            <b class="kw">end</b></span>
+        <span class="cl"><i class="no">125</i>          <b class="kw">end</b> <b class="kw">else</b> <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">126</i>            frame_err &lt;= <b class="num">1&#x27;b1</b>;</span>
+        <span class="cl"><i class="no">127</i>          <b class="kw">end</b></span>
+        <span class="cl"><i class="no">128</i>        <b class="kw">end</b> <b class="kw">else</b> <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">129</i>          clk_cnt &lt;= clk_cnt + <b class="num">1&#x27;b1</b>;</span>
+        <span class="cl"><i class="no">130</i>        <b class="kw">end</b></span>
+        <span class="cl"><i class="no">131</i>      <b class="kw">end</b></span>
+        <span class="cl"><i class="no">132</i>    <b class="kw">end</b></span>
+        <span class="cl"><i class="no">133</i>  <b class="kw">end</b></span>
+        <span class="cl"><i class="no">134</i><b class="kw">endmodule</b></span>
+      </div>
+    </div>
+    <div id="before-term" class="clip term" data-start="3.0" data-duration="6.65" data-track-index="1" data-layout-allow-occlusion>
+      <div class="panel" id="before-panel">
+        <div class="panel-bar">TERMINAL</div>
+        <div class="panel-body">
+          <span class="prompt" id="before-p1"><span class="ps">$</span> <span class="typed" id="before-p1-typed"><span class="cmd">hairball examples/before</span><span class="cur-pos"><i class="cur on" id="before-p1-cur" data-layout-allow-occlusion></i></span></span></span>
+          <span class="ln before-out">SCORE  UNIT       CONTAINER       LOCATION</span>
+          <span class="ln before-out">   45  always_ff  module uart_rx  examples/before/uart_rx.sv:63</span>
+          <span class="ln before-out"></span>
+          <span class="ln before-out">TOTAL  UNITS    MAX  CONTAINER       LOCATION</span>
+          <span class="ln before-out">   45      3     45  module uart_rx  examples/before/uart_rx.sv:17</span>
+          <span class="ln before-out"></span>
+          <span class="ln before-out">examples/before/uart_rx.sv:63: error: [unit-score] always_ff in module uart_rx scored 45 (max 15)</span>
+          <span class="ln before-out"></span>
+          <span class="ln before-out">1 files, 1 containers, 3 units, score 45, highest unit 45</span>
+          <span class="ln before-out">1 units over the limit of 15</span>
+          <span class="ln prompt" id="before-p2"><span class="ps">$</span> <span class="typed" id="before-p2-typed"><span class="cmd"></span><span class="cur-pos"><i class="cur" id="before-p2-cur" data-layout-allow-occlusion></i></span></span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    // The gaps between key presses, as multiples of the pace. A fixed list, so that each render
+    // types the same way.
+    const rhythm = [1.0, 0.7, 1.4, 0.8, 1.1, 0.6, 1.5, 0.9, 0.7, 1.3];
+
+    // Types the command of the prompt `id` from `start`, and returns the time of the last key.
+    function type(id, start, pace) {
+      const typed = document.getElementById(id + "-typed");
+      const length = typed.querySelector(".cmd").textContent.length;
+      let time = start;
+      for (let key = 1; key <= length; key += 1) {
+        time += pace * rhythm[key % rhythm.length];
+        tl.set(typed, { "--n": key }, time);
+      }
+      return time;
+    }
+
+    // Blinks the cursor `id` every half second over [from, to).
+    function blink(id, from, to) {
+      let shown = true;
+      for (let time = from + 0.5; time < to; time += 0.5) {
+        shown = !shown;
+        tl.set("#" + id, { opacity: shown ? 1 : 0 }, time);
+      }
+    }
+
+    // Scroll from line 63 to line 97.
+    tl.fromTo(
+      "#before-lines",
+      { y: 0 },
+      { y: -952, duration: 0.45, ease: "power2.inOut" },
+      1.5,
+    );
+
+    // The terminal panel slides up, the command is typed, and the output prints.
+    tl.fromTo("#before-panel", { y: 386 }, { y: 0, duration: 0.3, ease: "power3.out" }, 3.0);
+    blink("before-p1-cur", 3.0, 3.45);
+    tl.set("#before-p1-cur", { opacity: 1 }, 3.45);
+    const typed = type("before-p1", 3.45, 0.04);
+    tl.set("#before-p1-cur", { opacity: 0 }, typed + 0.3);
+    const lines = document.querySelectorAll(".before-out").length;
+    tl.set(".before-out", { opacity: 1, stagger: 0.022 }, typed + 0.3);
+    const printed = typed + 0.3 + 0.022 * lines;
+
+    // The next prompt, and the score in the tag at the top right.
+    tl.set("#before-p2", { opacity: 1 }, printed);
+    tl.set("#before-p2-cur", { opacity: 1 }, printed);
+    blink("before-p2-cur", printed, 9.4);
+    tl.fromTo("#before-score", { opacity: 0 }, { opacity: 1, duration: 0.2 }, printed);
+
+    // The panel slides down again before the scene ends.
+    tl.fromTo(
+      "#before-panel",
+      { y: 0 },
+      { y: 386, duration: 0.25, ease: "power2.in", immediateRender: false },
+      9.4,
+    );
+    window.__timelines["before"] = tl;
+  </script>
+</template>

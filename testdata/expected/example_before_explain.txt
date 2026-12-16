@@ -1,0 +1,27 @@
+examples/before/uart_rx.sv  score 45
+  module uart_rx  line 17  score 45
+    always_ff  line 63  score 45  (over the limit of 15)
+      line 64  +0  reset frame
+      line 76  +1  if
+      line 77  +2  if  (nesting 1)
+      line 77  +1  &&
+      line 81  +1  else if
+      line 82  +2  if  (nesting 1)
+      line 83  +3  if  (nesting 2)
+      line 90  +1  else
+      line 93  +1  else
+      line 96  +1  else if
+      line 97  +2  if  (nesting 1)
+      line 99  +3  if  (nesting 2)
+      line 103  +4  if  (nesting 3)
+      line 104  +5  if  (nesting 4)
+      line 108  +1  else
+      line 109  +4  if  (nesting 3)
+      line 114  +1  else
+      line 117  +1  else
+      line 118  +2  if  (nesting 1)
+      line 120  +3  if  (nesting 2)
+      line 121  +4  if  (nesting 3)
+      line 125  +1  else
+      line 128  +1  else
+

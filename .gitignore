@@ -5,6 +5,15 @@
 .tools/
 .DS_Store
 
+# What HyperFrames writes when it checks or renders the demo.
+docs/demo/.hyperframes/
+docs/demo/renders/
+# What the simulator commands of examples/uart_rx_tb.sv write.
+/before.vvp
+/after.vvp
+/before.txt
+/after.txt
+
 # Zig build output and unpacked dependencies.
 .zig-cache/
 zig-out/

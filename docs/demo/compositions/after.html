@@ -1,0 +1,208 @@
+<!--
+  The "after" scene of the demo: the same receiver after a cleanup in an editor, and hairball in a terminal panel.
+
+  The code lines are a copy of examples/after/uart_rx.sv. The terminal lines are what
+  hairball 0.1.0 prints for `hairball examples/after` at the root of this repository, which is also
+  testdata/expected/example_after.txt. When either changes, copy the new lines here.
+-->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    #after-term {
+      height: 610px;
+    }
+  </style>
+  <div id="root" data-composition-id="after" data-width="1280" data-height="890">
+    <div class="tabs" data-layout-ignore>
+      <span class="file">examples/after/uart_rx.sv</span>
+      <span class="tag tag-after"><span class="name">AFTER</span><span class="score" id="after-score">highest score 10</span></span>
+    </div>
+    <div class="code" data-layout-allow-overflow data-layout-ignore>
+      <div id="after-lines">
+        <span class="cl"><i class="no">49</i>  <b class="cm">// Where the bit timer stands.</b></span>
+        <span class="cl"><i class="no">50</i>  <b class="kw">logic</b> half_bit;</span>
+        <span class="cl"><i class="no">51</i>  <b class="kw">logic</b> full_bit;</span>
+        <span class="cl"><i class="no">52</i>  <b class="kw">assign</b> half_bit = (clk_cnt == HALF_BIT);</span>
+        <span class="cl"><i class="no">53</i>  <b class="kw">assign</b> full_bit = (clk_cnt == FULL_BIT);</span>
+        <span class="cl"><i class="no">54</i></span>
+        <span class="cl"><i class="no">55</i>  <b class="cm">// What happens in this clock cycle.</b></span>
+        <span class="cl"><i class="no">56</i>  <b class="kw">logic</b> rx_fall;</span>
+        <span class="cl"><i class="no">57</i>  <b class="kw">logic</b> start_ok;</span>
+        <span class="cl"><i class="no">58</i>  <b class="kw">logic</b> sample;</span>
+        <span class="cl"><i class="no">59</i>  <b class="kw">logic</b> stop_end;</span>
+        <span class="cl"><i class="no">60</i>  <b class="kw">logic</b> data_bit;</span>
+        <span class="cl"><i class="no">61</i>  <b class="kw">logic</b> last_bit;</span>
+        <span class="cl"><i class="no">62</i>  <b class="kw">logic</b> data_end;</span>
+        <span class="cl"><i class="no">63</i>  <b class="kw">logic</b> frame_ok;</span>
+        <span class="cl"><i class="no">64</i>  <b class="kw">assign</b> rx_fall  = rx_prev &amp;&amp; !rx_q;</span>
+        <span class="cl"><i class="no">65</i>  <b class="kw">assign</b> start_ok = (state == START) &amp;&amp; half_bit &amp;&amp; !rx_q;</span>
+        <span class="cl"><i class="no">66</i>  <b class="kw">assign</b> sample   = (state == DATA) &amp;&amp; full_bit;</span>
+        <span class="cl"><i class="no">67</i>  <b class="kw">assign</b> stop_end = (state == STOP) &amp;&amp; full_bit;</span>
+        <span class="cl"><i class="no">68</i>  <b class="kw">assign</b> data_bit = (bit_cnt &lt; <b class="num">4&#x27;d8</b>);</span>
+        <span class="cl"><i class="no">69</i>  <b class="kw">assign</b> last_bit = !data_bit || (bit_cnt == <b class="num">4&#x27;d7</b> &amp;&amp; !parity_en);</span>
+        <span class="cl"><i class="no">70</i>  <b class="kw">assign</b> data_end = sample &amp;&amp; last_bit;</span>
+        <span class="cl"><i class="no">71</i>  <b class="kw">assign</b> frame_ok = stop_end &amp;&amp; rx_q &amp;&amp; !parity_err;</span>
+        <span class="cl"><i class="no">72</i></span>
+        <span class="cl"><i class="no">73</i>  <b class="cm">// Two flops bring rx into the clock domain, and a third keeps its last value. They reset</b></span>
+        <span class="cl"><i class="no">74</i>  <b class="cm">// to 0, the level of a busy line, so a frame that is under way when the reset ends is not</b></span>
+        <span class="cl"><i class="no">75</i>  <b class="cm">// taken for a start bit.</b></span>
+        <span class="cl"><i class="no">76</i>  <b class="kw">always_ff</b> @(<b class="kw">posedge</b> clk <b class="kw">or</b> <b class="kw">negedge</b> rst_n) <b class="kw">begin</b> : p_sync</span>
+        <span class="cl"><i class="no">77</i>    <b class="kw">if</b> (!rst_n) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">78</i>      rx_meta &lt;= <b class="num">1&#x27;b0</b>;</span>
+        <span class="cl"><i class="no">79</i>      rx_q    &lt;= <b class="num">1&#x27;b0</b>;</span>
+        <span class="cl"><i class="no">80</i>      rx_prev &lt;= <b class="num">1&#x27;b0</b>;</span>
+        <span class="cl"><i class="no">81</i>    <b class="kw">end</b> <b class="kw">else</b> <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">82</i>      rx_meta &lt;= rx;</span>
+        <span class="cl"><i class="no">83</i>      rx_q    &lt;= rx_meta;</span>
+        <span class="cl"><i class="no">84</i>      rx_prev &lt;= rx_q;</span>
+        <span class="cl"><i class="no">85</i>    <b class="kw">end</b></span>
+        <span class="cl"><i class="no">86</i>  <b class="kw">end</b></span>
+        <span class="cl"><i class="no">87</i></span>
+        <span class="cl"><i class="no">88</i>  <b class="cm">// The bit timer starts again when a bit ends and while the line is idle.</b></span>
+        <span class="cl"><i class="no">89</i>  <b class="kw">always_ff</b> @(<b class="kw">posedge</b> clk <b class="kw">or</b> <b class="kw">negedge</b> rst_n) <b class="kw">begin</b> : p_timer</span>
+        <span class="cl"><i class="no">90</i>    <b class="kw">if</b> (!rst_n) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">91</i>      clk_cnt &lt;= <b class="num">&#x27;0</b>;</span>
+        <span class="cl"><i class="no">92</i>    <b class="kw">end</b> <b class="kw">else</b> <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">93</i>      clk_cnt &lt;= (state == IDLE || start_ok || full_bit) ? <b class="num">&#x27;0</b> : clk_cnt + <b class="num">1&#x27;b1</b>;</span>
+        <span class="cl"><i class="no">94</i>    <b class="kw">end</b></span>
+        <span class="cl"><i class="no">95</i>  <b class="kw">end</b></span>
+        <span class="cl"><i class="no">96</i></span>
+        <span class="cl"><i class="no">97</i>  <b class="cm">// One line for each state: what ends it, and what comes next.</b></span>
+        <span class="cl"><i class="no">98</i>  <b class="kw">always_ff</b> @(<b class="kw">posedge</b> clk <b class="kw">or</b> <b class="kw">negedge</b> rst_n) <b class="kw">begin</b> : p_state</span>
+        <span class="cl"><i class="no">99</i>    <b class="kw">if</b> (!rst_n) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">100</i>      state &lt;= IDLE;</span>
+        <span class="cl"><i class="no">101</i>    <b class="kw">end</b> <b class="kw">else</b> <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">102</i>      <b class="kw">case</b> (state)</span>
+        <span class="cl"><i class="no">103</i>        IDLE:  <b class="kw">if</b> (rx_fall)       state &lt;= START;</span>
+        <span class="cl"><i class="no">104</i>        START: <b class="kw">if</b> (start_ok)      state &lt;= DATA;</span>
+        <span class="cl"><i class="no">105</i>               <b class="kw">else</b> <b class="kw">if</b> (half_bit) state &lt;= IDLE;</span>
+        <span class="cl"><i class="no">106</i>        DATA:  <b class="kw">if</b> (data_end)      state &lt;= STOP;</span>
+        <span class="cl"><i class="no">107</i>        STOP:  <b class="kw">if</b> (full_bit)      state &lt;= IDLE;</span>
+        <span class="cl"><i class="no">108</i>        <b class="kw">default</b>:                  state &lt;= IDLE;</span>
+        <span class="cl"><i class="no">109</i>      <b class="kw">endcase</b></span>
+        <span class="cl"><i class="no">110</i>    <b class="kw">end</b></span>
+        <span class="cl"><i class="no">111</i>  <b class="kw">end</b></span>
+        <span class="cl"><i class="no">112</i></span>
+        <span class="cl"><i class="no">113</i>  <b class="cm">// The shift register takes the 8 data bits and keeps the parity of what it took.</b></span>
+        <span class="cl"><i class="no">114</i>  <b class="kw">always_ff</b> @(<b class="kw">posedge</b> clk <b class="kw">or</b> <b class="kw">negedge</b> rst_n) <b class="kw">begin</b> : p_shift</span>
+        <span class="cl"><i class="no">115</i>    <b class="kw">if</b> (!rst_n) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">116</i>      bit_cnt &lt;= <b class="num">&#x27;0</b>;</span>
+        <span class="cl"><i class="no">117</i>      shift   &lt;= <b class="num">&#x27;0</b>;</span>
+        <span class="cl"><i class="no">118</i>      parity  &lt;= <b class="num">1&#x27;b0</b>;</span>
+        <span class="cl"><i class="no">119</i>    <b class="kw">end</b> <b class="kw">else</b> <b class="kw">if</b> (start_ok) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">120</i>      bit_cnt &lt;= <b class="num">&#x27;0</b>;</span>
+        <span class="cl"><i class="no">121</i>      parity  &lt;= parity_odd;</span>
+        <span class="cl"><i class="no">122</i>    <b class="kw">end</b> <b class="kw">else</b> <b class="kw">if</b> (sample &amp;&amp; data_bit) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">123</i>      bit_cnt &lt;= bit_cnt + <b class="num">1&#x27;b1</b>;</span>
+        <span class="cl"><i class="no">124</i>      shift   &lt;= {rx_q, shift[<b class="num">7</b>:<b class="num">1</b>]};</span>
+        <span class="cl"><i class="no">125</i>      parity  &lt;= parity ^ rx_q;</span>
+        <span class="cl"><i class="no">126</i>    <b class="kw">end</b></span>
+        <span class="cl"><i class="no">127</i>  <b class="kw">end</b></span>
+        <span class="cl"><i class="no">128</i></span>
+        <span class="cl"><i class="no">129</i>  <b class="cm">// The outputs: the byte, its strobe and the two error flags.</b></span>
+        <span class="cl"><i class="no">130</i>  <b class="kw">always_ff</b> @(<b class="kw">posedge</b> clk <b class="kw">or</b> <b class="kw">negedge</b> rst_n) <b class="kw">begin</b> : p_flags</span>
+        <span class="cl"><i class="no">131</i>    <b class="kw">if</b> (!rst_n) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">132</i>      data       &lt;= <b class="num">&#x27;0</b>;</span>
+        <span class="cl"><i class="no">133</i>      valid      &lt;= <b class="num">1&#x27;b0</b>;</span>
+        <span class="cl"><i class="no">134</i>      frame_err  &lt;= <b class="num">1&#x27;b0</b>;</span>
+        <span class="cl"><i class="no">135</i>      parity_err &lt;= <b class="num">1&#x27;b0</b>;</span>
+        <span class="cl"><i class="no">136</i>    <b class="kw">end</b> <b class="kw">else</b> <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">137</i>      valid &lt;= frame_ok;</span>
+        <span class="cl"><i class="no">138</i>      <b class="kw">if</b> (frame_ok) data &lt;= shift;</span>
+        <span class="cl"><i class="no">139</i>      <b class="kw">if</b> (start_ok) <b class="kw">begin</b></span>
+        <span class="cl"><i class="no">140</i>        frame_err  &lt;= <b class="num">1&#x27;b0</b>;</span>
+        <span class="cl"><i class="no">141</i>        parity_err &lt;= <b class="num">1&#x27;b0</b>;</span>
+        <span class="cl"><i class="no">142</i>      <b class="kw">end</b></span>
+        <span class="cl"><i class="no">143</i>      <b class="kw">if</b> (sample &amp;&amp; !data_bit &amp;&amp; (rx_q != parity)) parity_err &lt;= <b class="num">1&#x27;b1</b>;</span>
+        <span class="cl"><i class="no">144</i>      <b class="kw">if</b> (stop_end &amp;&amp; !rx_q)                       frame_err  &lt;= <b class="num">1&#x27;b1</b>;</span>
+        <span class="cl"><i class="no">145</i>    <b class="kw">end</b></span>
+        <span class="cl"><i class="no">146</i>  <b class="kw">end</b></span>
+        <span class="cl"><i class="no">147</i><b class="kw">endmodule</b></span>
+      </div>
+    </div>
+    <div id="after-term" class="clip term" data-start="3.0" data-duration="6.55" data-track-index="1" data-layout-allow-occlusion>
+      <div class="panel" id="after-panel">
+        <div class="panel-bar">TERMINAL</div>
+        <div class="panel-body">
+          <span class="prompt" id="after-p1"><span class="ps">$</span> <span class="typed" id="after-p1-typed"><span class="cmd">hairball examples/after</span><span class="cur-pos"><i class="cur on" id="after-p1-cur" data-layout-allow-occlusion></i></span></span></span>
+          <span class="ln after-out">SCORE  UNIT               CONTAINER       LOCATION</span>
+          <span class="ln after-out">   10  always_ff p_state  module uart_rx  examples/after/uart_rx.sv:98</span>
+          <span class="ln after-out">    6  always_ff p_flags  module uart_rx  examples/after/uart_rx.sv:130</span>
+          <span class="ln after-out">    3  always_ff p_shift  module uart_rx  examples/after/uart_rx.sv:114</span>
+          <span class="ln after-out">    2  assign last_bit    module uart_rx  examples/after/uart_rx.sv:69</span>
+          <span class="ln after-out">    2  always_ff p_timer  module uart_rx  examples/after/uart_rx.sv:89</span>
+          <span class="ln after-out">    1  assign rx_fall     module uart_rx  examples/after/uart_rx.sv:64</span>
+          <span class="ln after-out">    1  assign start_ok    module uart_rx  examples/after/uart_rx.sv:65</span>
+          <span class="ln after-out">    1  assign sample      module uart_rx  examples/after/uart_rx.sv:66</span>
+          <span class="ln after-out">    1  assign stop_end    module uart_rx  examples/after/uart_rx.sv:67</span>
+          <span class="ln after-out">    1  assign data_end    module uart_rx  examples/after/uart_rx.sv:70</span>
+          <span class="ln after-out">    1  assign frame_ok    module uart_rx  examples/after/uart_rx.sv:71</span>
+          <span class="ln after-out"></span>
+          <span class="ln after-out">TOTAL  UNITS    MAX  CONTAINER       LOCATION</span>
+          <span class="ln after-out">   29     16     10  module uart_rx  examples/after/uart_rx.sv:17</span>
+          <span class="ln after-out"></span>
+          <span class="ln after-out">1 files, 1 containers, 16 units, score 29, highest unit 10</span>
+          <span class="ln after-out">0 units over the limit of 15</span>
+          <span class="ln prompt" id="after-p2"><span class="ps">$</span> <span class="typed" id="after-p2-typed"><span class="cmd"></span><span class="cur-pos"><i class="cur" id="after-p2-cur" data-layout-allow-occlusion></i></span></span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    // The gaps between key presses, as multiples of the pace. A fixed list, so that each render
+    // types the same way.
+    const rhythm = [1.0, 0.7, 1.4, 0.8, 1.1, 0.6, 1.5, 0.9, 0.7, 1.3];
+
+    // Types the command of the prompt `id` from `start`, and returns the time of the last key.
+    function type(id, start, pace) {
+      const typed = document.getElementById(id + "-typed");
+      const length = typed.querySelector(".cmd").textContent.length;
+      let time = start;
+      for (let key = 1; key <= length; key += 1) {
+        time += pace * rhythm[key % rhythm.length];
+        tl.set(typed, { "--n": key }, time);
+      }
+      return time;
+    }
+
+    // Blinks the cursor `id` every half second over [from, to).
+    function blink(id, from, to) {
+      let shown = true;
+      for (let time = from + 0.5; time < to; time += 0.5) {
+        shown = !shown;
+        tl.set("#" + id, { opacity: shown ? 1 : 0 }, time);
+      }
+    }
+
+    // Scroll from line 49 to line 97.
+    tl.fromTo(
+      "#after-lines",
+      { y: 0 },
+      { y: -1344, duration: 0.45, ease: "power2.inOut" },
+      1.6,
+    );
+
+    // The terminal panel slides up, the command is typed, and the output prints.
+    tl.fromTo("#after-panel", { y: 610 }, { y: 0, duration: 0.3, ease: "power3.out" }, 3.0);
+    blink("after-p1-cur", 3.0, 3.45);
+    tl.set("#after-p1-cur", { opacity: 1 }, 3.45);
+    const typed = type("after-p1", 3.45, 0.04);
+    tl.set("#after-p1-cur", { opacity: 0 }, typed + 0.3);
+    const lines = document.querySelectorAll(".after-out").length;
+    tl.set(".after-out", { opacity: 1, stagger: 0.022 }, typed + 0.3);
+    const printed = typed + 0.3 + 0.022 * lines;
+
+    // The next prompt, and the score in the tag at the top right.
+    tl.set("#after-p2", { opacity: 1 }, printed);
+    tl.set("#after-p2-cur", { opacity: 1 }, printed);
+    blink("after-p2-cur", printed, 9.55);
+    tl.fromTo("#after-score", { opacity: 0 }, { opacity: 1, duration: 0.2 }, printed);
+
+    window.__timelines["after"] = tl;
+  </script>
+</template>
