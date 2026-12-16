@@ -26,9 +26,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install Zig
         run: tools/install_zig.sh "$RUNNER_TEMP/zig" >> "$GITHUB_PATH"
-      # Zig does not try a download again, so one more try covers a host that drops a connection.
+      # Listing the steps fetches the packages that the build uses and builds nothing. It leaves
+      # out the optional packages of a dependency, which `--fetch=all` downloads too: about 30
+      # wasmtime archives and a test corpus that hairball never uses. Zig does not try a download
+      # again, so one more try covers a host that drops a connection.
       - name: Fetch the packages
-        run: zig build --fetch=all || (sleep 30 && zig build --fetch=all)
+        run: |
+          fetch() { zig build --list-steps > /dev/null; }
+          fetch || (sleep 30 && fetch)
       - name: Run the lint, the format check and the tests
         run: zig build test
       - name: Run them again for the release build
