@@ -10,6 +10,7 @@
 //! - `zig build lint-commits` checks the commit messages of `origin/main..HEAD`, and
 //!   `-Dcommit-range=<range>` picks another range. `zig build hooks` points this clone's
 //!   core.hooksPath at .githooks.
+//! - `zig build dist` writes the archives of a release and their SHA-256 to zig-out/dist.
 //!
 //! The tools take pepegrillo, a lazy package in build.zig.zon, which the program never links.
 const std = @import("std");
@@ -41,6 +42,51 @@ const commit_lint_range = "origin/main..HEAD";
 const hooks_directory = ".githooks";
 const pre_push_hook = hooks_directory ++ "/pre-push";
 
+/// A system that `zig build dist` builds an archive for.
+const Platform = struct { name: []const u8, query: std.Target.Query };
+
+/// The systems of a release. The Linux programs link musl statically, so they need no library
+/// of the machine that runs them.
+const dist_platforms = [_]Platform{
+    .{
+        .name = "x86_64-linux",
+        .query = .{ .cpu_arch = .x86_64, .os_tag = .linux, .abi = .musl },
+    },
+    .{
+        .name = "aarch64-linux",
+        .query = .{ .cpu_arch = .aarch64, .os_tag = .linux, .abi = .musl },
+    },
+    .{ .name = "x86_64-macos", .query = .{ .cpu_arch = .x86_64, .os_tag = .macos } },
+    .{ .name = "aarch64-macos", .query = .{ .cpu_arch = .aarch64, .os_tag = .macos } },
+};
+
+/// Where `zig build dist` writes, under zig-out, and the file of checksums there.
+const dist_directory: std.Build.InstallDir = .{ .custom = "dist" };
+const dist_sums_name = "SHA256SUMS";
+
+/// Prints the SHA-256 and the name of each file, in the format that `sha256sum --check` reads.
+/// Linux has sha256sum and macOS has shasum.
+const sha256_command =
+    \\for file in "$@"; do
+    \\  if command -v sha256sum >/dev/null 2>&1; then sum=$(sha256sum < "$file")
+    \\  else sum=$(shasum -a 256 < "$file"); fi
+    \\  echo "${sum%% *}  ${file##*/}"
+    \\done
+;
+
+/// Prints the license of Zig. A release tarball of Zig holds it one folder above the library
+/// folder, and a Homebrew install two folders above.
+const zig_license_command =
+    \\for file in "$1/../LICENSE" "$1/../../LICENSE"; do
+    \\  if [ -f "$file" ]; then cat "$file"; exit 0; fi
+    \\done
+    \\echo "no LICENSE of Zig near $1" >&2
+    \\exit 1
+;
+
+/// The license of code that the program links, and the name of its file in an archive.
+const License = struct { name: []const u8, file: std.Build.LazyPath };
+
 /// The modules of the program, in the order of their imports.
 const Graph = struct {
     prefilter: *std.Build.Module,
@@ -69,9 +115,7 @@ pub fn build(b: *std.Build) void {
 
     const graph = add_modules(b, target, optimize, update_golden);
 
-    const hairball = b.addExecutable(.{ .name = "hairball", .root_module = graph.program });
-    // The walk of the deepest tree that hairball scores needs this much stack.
-    hairball.stack_size = score_constants.stack_len;
+    const hairball = add_program(b, &graph);
     b.installArtifact(hairball);
 
     const run = b.addRunArtifact(hairball);
@@ -96,6 +140,7 @@ pub fn build(b: *std.Build) void {
     }
 
     test_step.dependOn(add_program_check(b, hairball));
+    add_dist_step(b);
 
     const fmt = b.addFmt(.{ .paths = &(.{"build.zig"} ++ source_directories), .check = true });
     b.step("fmt", "Check the format of every Zig source").dependOn(&fmt.step);
@@ -115,6 +160,14 @@ pub fn build(b: *std.Build) void {
 
     const pepegrillo_build = b.lazyImport(@This(), "pepegrillo") orelse return;
     pepegrillo_build.add_guide_step(b, pepegrillo_dependency);
+}
+
+/// The program, from the modules of `graph`.
+fn add_program(b: *std.Build, graph: *const Graph) *std.Build.Step.Compile {
+    const hairball = b.addExecutable(.{ .name = "hairball", .root_module = graph.program });
+    // The walk of the deepest tree that hairball scores needs this much stack.
+    hairball.stack_size = score_constants.stack_len;
+    return hairball;
 }
 
 /// The module graph. Each module imports the others by name, so no file reaches into the
@@ -218,6 +271,76 @@ fn add_program_check(b: *std.Build, hairball: *std.Build.Step.Compile) *std.Buil
     step.dependOn(&limit_run.step);
     step.dependOn(&append_run.step);
     return step;
+}
+
+/// `zig build dist`: an archive of the ReleaseSafe program for each system of `dist_platforms`,
+/// and the SHA-256 of each archive, in zig-out/dist. The name of an archive holds the version
+/// and the system, for example hairball-v0.1.0-x86_64-linux.tar.gz.
+fn add_dist_step(b: *std.Build) void {
+    const step = b.step("dist", "Build the release archives and their SHA-256 in zig-out/dist");
+    const licenses = linked_licenses(b);
+    const sums = b.addSystemCommand(&.{ "sh", "-c", sha256_command, "sh" });
+    for (dist_platforms) |platform| {
+        const name = b.fmt("hairball-v{s}-{s}", .{ version, platform.name });
+        const file_name = b.fmt("{s}.tar.gz", .{name});
+        const archive = add_archive(b, platform, name, licenses);
+        sums.addFileArg(archive);
+        step.dependOn(&b.addInstallFileWithDir(archive, dist_directory, file_name).step);
+    }
+    const sums_file = sums.captureStdOut(.{ .basename = dist_sums_name });
+    step.dependOn(&b.addInstallFileWithDir(sums_file, dist_directory, dist_sums_name).step);
+}
+
+/// One archive. It holds the folder `name`: the program built for `platform`, the LICENSE,
+/// and under `licenses` the license of each piece of code that the program links.
+fn add_archive(
+    b: *std.Build,
+    platform: Platform,
+    name: []const u8,
+    licenses: []const License,
+) std.Build.LazyPath {
+    const target = b.resolveTargetQuery(platform.query);
+    const graph = add_modules(b, target, .ReleaseSafe, false);
+    const folder = b.addWriteFiles();
+    _ = folder.addCopyFile(add_program(b, &graph).getEmittedBin(), b.fmt("{s}/hairball", .{name}));
+    _ = folder.addCopyFile(b.path("LICENSE"), b.fmt("{s}/LICENSE", .{name}));
+    for (licenses) |license| {
+        const path = b.fmt("{s}/licenses/{s}.txt", .{ name, license.name });
+        _ = folder.addCopyFile(license.file, path);
+    }
+    if (target.result.os.tag == .linux) {
+        const zig_lib = b.graph.zig_lib_directory.path orelse ".";
+        const musl = b.pathJoin(&.{ zig_lib, "libc", "musl", "COPYRIGHT" });
+        _ = folder.addCopyFile(.{ .cwd_relative = musl }, b.fmt("{s}/licenses/musl.txt", .{name}));
+    }
+
+    // The archive names no user, and it holds none of the extended attributes that macOS
+    // keeps for a file: the tar of Linux warns about each one when it unpacks.
+    const tar = b.addSystemCommand(&.{ "tar", "--numeric-owner", "--no-xattrs", "-czf" });
+    tar.setEnvironmentVariable("COPYFILE_DISABLE", "1");
+    const archive = tar.addOutputFileArg(b.fmt("{s}.tar.gz", .{name}));
+    tar.addArg("-C");
+    tar.addDirectoryArg(folder.getDirectory());
+    tar.addArg(name);
+    return archive;
+}
+
+/// The licenses of the code that the program links on each system: the packages of
+/// build.zig.zon, the tree-sitter library that the Zig binding brings, and Zig's standard
+/// library. The MIT license asks for its text in each copy, and a program is a copy.
+fn linked_licenses(b: *std.Build) []const License {
+    const binding = b.dependency("tree_sitter", .{});
+    const zig_license = b.addSystemCommand(&.{ "sh", "-c", zig_license_command, "sh" });
+    zig_license.addArg(b.graph.zig_lib_directory.path orelse ".");
+    const library = binding.builder.dependency("tree_sitter", .{});
+    const grammar = b.dependency("tree_sitter_systemverilog", .{});
+    return b.allocator.dupe(License, &.{
+        .{ .name = "tree-sitter", .file = library.path("LICENSE") },
+        .{ .name = "zig-tree-sitter", .file = binding.path("LICENSE") },
+        .{ .name = "tree-sitter-systemverilog", .file = grammar.path("LICENSE") },
+        .{ .name = "stdx", .file = b.dependency("stdx", .{}).path("LICENSE") },
+        .{ .name = "zig", .file = zig_license.captureStdOut(.{ .basename = "LICENSE" }) },
+    }) catch @panic("OOM");
 }
 
 /// A host module that imports `pepegrillo`, compiled in Debug: each tool, and nothing else.

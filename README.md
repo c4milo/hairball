@@ -457,6 +457,8 @@ This runs everything a change has to pass:
 
 CI runs the same command on Linux (x86-64 and aarch64) and on macOS (arm64), for each push to `main` and each pull request, once for the debug build and once with `-Drelease`. `.github/workflows/ci.yml` holds the steps, and `tools/install_zig.sh` installs the pinned Zig release there.
 
+`zig build dist` builds the archives of a release in `zig-out/dist`: the program for Linux and macOS, each on x86-64 and aarch64, and `SHA256SUMS`. The Linux programs are static. Each archive also holds the licenses of the code that the program links. A tag `v<version>` pushed to GitHub runs `.github/workflows/release.yml`, which runs the tests, builds the archives and publishes them as a release.
+
 Commit messages are [Conventional Commits](https://www.conventionalcommits.org): `type(scope): description`, for example `feat(score): count generate loops`. `zig build lint-commits` checks the commits of a branch, and `zig build hooks` installs a pre-push hook that does the same. `tools/commit_lint.zig` lists the scopes.
 
 ### Keep the example and the demo in step

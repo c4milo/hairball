@@ -1,0 +1,45 @@
+# Publishes a release when a tag `v<version>` is pushed: the archives of `zig build dist`, one
+# for each of Linux and macOS on x86-64 and aarch64, and SHA256SUMS. Before that it refuses a
+# tag that is not the version of build.zig.zon, runs the tests, and runs the Linux x86-64
+# program from its archive. To run it again for a tag that is already pushed, start it by hand
+# and pick the tag.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Zig
+        run: tools/install_zig.sh "$RUNNER_TEMP/zig" >> "$GITHUB_PATH"
+      # Zig does not try a download again, so one more try covers a host that drops a connection.
+      - name: Fetch the packages
+        run: zig build --fetch=all || (sleep 30 && zig build --fetch=all)
+      - name: Check that the tag is the version of build.zig.zon
+        run: test "$(zig build run -- --version)" = "hairball ${GITHUB_REF_NAME#v}"
+      - name: Run the lint, the format check and the tests
+        run: zig build test -Drelease
+      - name: Build the archives
+        run: zig build dist
+      - name: Check the checksums and run the program of this runner from its archive
+        working-directory: zig-out/dist
+        run: |
+          sha256sum --check SHA256SUMS
+          tar -xzf "hairball-${GITHUB_REF_NAME}-x86_64-linux.tar.gz"
+          test "$("hairball-${GITHUB_REF_NAME}-x86_64-linux/hairball" --version)" = "hairball ${GITHUB_REF_NAME#v}"
+          rm -r "hairball-${GITHUB_REF_NAME}-x86_64-linux"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME"
+          --generate-notes zig-out/dist/*.tar.gz zig-out/dist/SHA256SUMS
