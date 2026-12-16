@@ -72,14 +72,48 @@ pub fn unparsed_region(walker: *Walker, node: Node) Allocator.Error!void {
 /// Walks a region that has no score. The walk keeps the count of open `` `ifdef `` right for
 /// the code after the region, and does nothing else.
 pub fn depth_only(walker: *Walker) void {
-    var next = walker.first_child();
-    while (next) |child| : (next = walker.next_child()) {
-        if (!child.isNamed()) continue;
-        if (is_directive(walker, child)) {
-            count_depth(walker, child);
-        } else depth_only(walker);
-    }
+    var region: DirectiveWalk = .{};
+    while (region.next(walker)) |node| count_depth(walker, node);
 }
+
+/// The conditional directives under the node that the cursor starts on, in file order. The
+/// walk steps the cursor and takes no frame of the stack for a level of the tree, so the
+/// depth of the tree does not limit it. It does not go into a directive.
+const DirectiveWalk = struct {
+    /// How many levels the cursor is below the node that it started on.
+    depth: u32 = 0,
+    /// Whether the next step goes into the node that the cursor is on.
+    descend: bool = true,
+
+    /// The next directive, or null when none is left. The cursor is then back on the node
+    /// that it started on.
+    fn next(self: *DirectiveWalk, walker: *Walker) ?Node {
+        while (self.step(walker)) {
+            const node = walker.cursor.node();
+            const found = node.isNamed() and is_directive(walker, node);
+            self.descend = node.isNamed() and !found;
+            if (found) return node;
+        }
+        assert(self.depth == 0);
+        return null;
+    }
+
+    /// Moves the cursor to the next node in file order. False when no node is left.
+    fn step(self: *DirectiveWalk, walker: *Walker) bool {
+        if (self.descend and walker.cursor.gotoFirstChild()) {
+            self.depth += 1;
+            return true;
+        }
+        while (self.depth != 0) {
+            if (walker.cursor.gotoNextSibling()) return true;
+            const has_parent = walker.cursor.gotoParent();
+            assert(has_parent);
+            self.depth -= 1;
+        }
+        self.descend = false;
+        return false;
+    }
+};
 
 fn is_directive(walker: *const Walker, node: Node) bool {
     return !node.isError() and walker.tag_of(node) == .directive;
@@ -114,13 +148,8 @@ fn may_open_with_guard(source: []const u8) bool {
 
 /// Each conditional directive under the node that the cursor is on, in file order.
 fn collect(walker: *Walker, all: *std.ArrayList(Node)) Allocator.Error!void {
-    var next = walker.first_child();
-    while (next) |child| : (next = walker.next_child()) {
-        if (!child.isNamed()) continue;
-        if (is_directive(walker, child)) {
-            try all.append(walker.arena, child);
-        } else try collect(walker, all);
-    }
+    var file: DirectiveWalk = .{};
+    while (file.next(walker)) |node| try all.append(walker.arena, node);
 }
 
 /// An include guard is an `` `ifndef X `` that wraps the whole file, with `` `define X ``

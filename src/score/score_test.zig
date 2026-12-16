@@ -284,4 +284,5 @@ test {
     _ = @import("score_reset_test.zig");
     _ = @import("score_generate_test.zig");
     _ = @import("score_directives_test.zig");
+    _ = @import("score_limits_test.zig");
 }

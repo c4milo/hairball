@@ -9,6 +9,7 @@ const tags = @import("score_tags.zig");
 const constants = @import("constants.zig");
 const walk = @import("score_walker.zig");
 
+const assert = std.debug.assert;
 const Node = tree_sitter.Node;
 const Walker = walk.Walker;
 
@@ -52,13 +53,16 @@ fn step_into(walker: *const Walker, node: Node, shape: *BlockShape) ?Node {
 
 /// `@(posedge clk) statement`: reads the event list, and returns the statement.
 fn read_timing_control(walker: *const Walker, node: Node, shape: *BlockShape) ?Node {
+    // The search of the event list and the walk share one limit of levels, and so one stack.
+    assert(walker.depth <= constants.tree_depth_max);
+    const levels = constants.tree_depth_max - walker.depth;
     var statement: ?Node = null;
     var index: u32 = 0;
     while (index < node.namedChildCount()) : (index += 1) {
         const child = node.namedChild(index) orelse continue;
         if (walker.tag_of(child) == .statement) {
             statement = child;
-        } else if (has_edge(walker, child)) shape.has_edge = true;
+        } else if (has_edge(walker, child, levels)) shape.has_edge = true;
     }
     return statement;
 }
@@ -81,12 +85,15 @@ fn is_label(node: Node) bool {
     return std.mem.eql(u8, node.kind(), "simple_identifier");
 }
 
-fn has_edge(walker: *const Walker, node: Node) bool {
+/// Whether `node`, or a node that is `levels` levels under it or less, is `posedge` or
+/// `negedge`. The walk reports a file whose event list is deeper than that.
+fn has_edge(walker: *const Walker, node: Node, levels: u32) bool {
     if (walker.tag_of(node) == .edge_identifier) return true;
+    if (levels == 0) return false;
     var index: u32 = 0;
     while (index < node.namedChildCount()) : (index += 1) {
         const child = node.namedChild(index) orelse continue;
-        if (has_edge(walker, child)) return true;
+        if (has_edge(walker, child, levels - 1)) return true;
     }
     return false;
 }
@@ -114,12 +121,20 @@ fn is_reset_frame(walker: *const Walker, if_node: Node) bool {
 /// else ...` at the top of a clocked block passes too. A comparison with a named constant
 /// (`rst == RESET_ON`) and a test of two signals (`!rst_n || scan_rst`) do not pass.
 pub fn is_single_signal(walker: *const Walker, condition: Node) bool {
-    const node = walker.unwrap(condition);
-    return switch (walker.tag_of(node)) {
-        .primary => is_signal(walker, node),
-        .expression => is_negated_signal(walker, node) or is_compared_signal(walker, node),
-        else => false,
-    };
+    var node = walker.unwrap(condition);
+    var steps: u32 = 0;
+    // Each turn takes one `!` or `~` off the condition.
+    while (steps < constants.wrapper_depth_max) : (steps += 1) {
+        switch (walker.tag_of(node)) {
+            .primary => return is_signal(walker, node),
+            .expression => {
+                const argument = negated_argument(node) orelse return is_compared_signal(walker, node);
+                node = walker.unwrap(argument);
+            },
+            else => return false,
+        }
+    }
+    return false;
 }
 
 /// A name, with or without a select: `rst_n`, `ctrl.rst`, `rst[0]`.
@@ -130,11 +145,11 @@ fn is_signal(walker: *const Walker, node: Node) bool {
     return std.mem.eql(u8, kind, "hierarchical_identifier") or std.mem.eql(u8, kind, "simple_identifier");
 }
 
-/// `!signal` or `~signal`.
-fn is_negated_signal(walker: *const Walker, node: Node) bool {
-    const argument = node.childByFieldName("argument") orelse return false;
-    const operator = node.childByFieldName("operator") orelse return false;
-    return walk.negates(operator) and is_single_signal(walker, argument);
+/// The operand of `node`, when `node` is `!operand` or `~operand`.
+fn negated_argument(node: Node) ?Node {
+    const argument = node.childByFieldName("argument") orelse return null;
+    const operator = node.childByFieldName("operator") orelse return null;
+    return if (walk.negates(operator)) argument else null;
 }
 
 /// `signal == literal`, `signal != literal`, or the same with the sides exchanged.

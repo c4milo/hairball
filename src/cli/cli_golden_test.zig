@@ -5,6 +5,7 @@
 //! Read the diff before a commit: it is the change of behaviour.
 const std = @import("std");
 const build_options = @import("build_options");
+const score = @import("score");
 const cli = @import("cli.zig");
 
 const Allocator = std.mem.Allocator;
@@ -35,6 +36,11 @@ const Run = struct {
 
 /// Runs hairball with `arguments`, in memory.
 fn run(arena: Allocator, arguments: []const [:0]const u8) !Run {
+    return run_in(arena, Dir.cwd(), arguments);
+}
+
+/// Runs hairball with `arguments`, in memory. The paths start from `cwd`.
+fn run_in(arena: Allocator, cwd: Dir, arguments: []const [:0]const u8) !Run {
     var out: std.Io.Writer.Allocating = .init(arena);
     var err: std.Io.Writer.Allocating = try .initCapacity(arena, err_capacity);
     const given = try arena.alloc([:0]const u8, arguments.len + 1);
@@ -44,7 +50,7 @@ fn run(arena: Allocator, arguments: []const [:0]const u8) !Run {
         .gpa = testing.allocator,
         .arena = arena,
         .io = testing.io,
-        .cwd = Dir.cwd(),
+        .cwd = cwd,
         .out = &out.writer,
         .err = &err.writer,
     };
@@ -170,6 +176,34 @@ test "a path that cannot be read gives status 2, and the rest is still scored" {
         result.err,
     );
     try testing.expect(std.mem.indexOf(u8, result.out, "assign y") != null);
+}
+
+test "a file that is too deep gives status 2, and the rest is still scored" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var folder = testing.tmpDir(.{});
+    defer folder.cleanup();
+
+    // A run of `||` with one operand for each level that the scorer goes down.
+    var deep: std.ArrayList(u8) = .empty;
+    try deep.appendSlice(arena, "module deep(input logic a, output logic y);\n  assign y = a");
+    for (0..score.constants.tree_depth_max) |_| try deep.appendSlice(arena, " || a");
+    try deep.appendSlice(arena, ";\nendmodule\n");
+    try folder.dir.writeFile(testing.io, .{ .sub_path = "deep.sv", .data = deep.items });
+    try folder.dir.writeFile(testing.io, .{
+        .sub_path = "flat.sv",
+        .data = "module flat(input logic a, b, output logic y);\n  assign y = a || b;\nendmodule\n",
+    });
+
+    const result = try run_in(arena, folder.dir, &.{ "deep.sv", "flat.sv" });
+    try testing.expectEqual(cli.constants.exit_failure, result.status);
+    try testing.expectEqualStrings(
+        "ERROR hairball: cannot score the file path=deep.sv cause=TreeTooDeep\n",
+        result.err,
+    );
+    try testing.expect(std.mem.indexOf(u8, result.out, "module flat") != null);
+    try testing.expect(std.mem.indexOf(u8, result.out, "deep") == null);
 }
 
 test "a region that was not parsed is a warning, and an error under --strict" {

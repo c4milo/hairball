@@ -15,7 +15,7 @@ pub fn finish(walker: *Walker, path: []const u8) Allocator.Error!score.FileScore
     var total: u32 = 0;
     for (walker.containers.items, containers) |*builder, *container| {
         container.* = try finish_container(walker.arena, builder);
-        total += container.score;
+        total +|= container.score;
     }
     std.mem.sort(score.Container, containers, {}, container_before);
     return .{
@@ -40,7 +40,7 @@ fn finish_container(arena: Allocator, builder: *const walk.ContainerBuilder) All
             .score = from.score,
             .increments = from.increments.items,
         };
-        sum += from.score;
+        sum +|= from.score;
         max = @max(max, from.score);
     }
     assert(max <= sum);
@@ -57,7 +57,7 @@ fn finish_container(arena: Allocator, builder: *const walk.ContainerBuilder) All
 
 fn cost_of(increments: []const score.Increment) u32 {
     var cost: u32 = 0;
-    for (increments) |increment| cost += increment.cost;
+    for (increments) |increment| cost +|= increment.cost;
     return cost;
 }
 

@@ -13,6 +13,7 @@
 //!
 //! The tools take pepegrillo, a lazy package in build.zig.zon, which the program never links.
 const std = @import("std");
+const score_constants = @import("src/score/constants.zig");
 
 /// The version that `hairball --version` and the JSON report print. build.zig.zon is the one
 /// place that states it.
@@ -69,6 +70,8 @@ pub fn build(b: *std.Build) void {
     const graph = add_modules(b, target, optimize, update_golden);
 
     const hairball = b.addExecutable(.{ .name = "hairball", .root_module = graph.program });
+    // The walk of the deepest tree that hairball scores needs this much stack.
+    hairball.stack_size = score_constants.stack_len;
     b.installArtifact(hairball);
 
     const run = b.addRunArtifact(hairball);
@@ -81,7 +84,9 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run the lint, the format check and every test");
     for (graph.tested()) |entry| {
-        const module_tests = b.addRunArtifact(b.addTest(.{ .name = entry.name, .root_module = entry.module }));
+        const module_test_binary = b.addTest(.{ .name = entry.name, .root_module = entry.module });
+        module_test_binary.stack_size = score_constants.stack_len;
+        const module_tests = b.addRunArtifact(module_test_binary);
         // The tests read testdata/ from the root of the project, and `-Dupdate-golden` writes
         // there, so a cached result is never right.
         module_tests.setCwd(b.path("."));

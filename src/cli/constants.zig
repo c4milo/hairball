@@ -16,8 +16,8 @@ pub const exit_ok = 0;
 /// The exit status when a unit or a container is over its limit.
 pub const exit_over_limit = 1;
 
-/// The exit status for a wrong argument, for a path that hairball could not read, and under
-/// `--strict` for a file with a region that was not parsed.
+/// The exit status for a wrong argument, for a path that hairball could not read, for a file
+/// that it could not score, and under `--strict` for a file with a region that was not parsed.
 pub const exit_failure = 2;
 
 /// The base of the numbers that the options take.

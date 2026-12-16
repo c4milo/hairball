@@ -273,7 +273,9 @@ examples/before/uart_rx.sv:17: error: [module-score] module uart_rx scored 45 (m
 |:---:|:---|
 | 0 | every file was scored, and no score is over a limit |
 | 1 | a unit or a container is over its limit |
-| 2 | a wrong argument, a file that could not be read, or with `--strict` a file with a region that did not parse |
+| 2 | a wrong argument, a file that could not be read or scored, or with `--strict` a file with a region that did not parse |
+
+hairball does not score a file that is larger than 64 MiB, or one whose syntax tree is deeper than 8,192 levels. It names the file on the standard error and scores the rest. The deepest file of the four designs above has 111 levels, so only generated code gets near the second limit.
 
 In CI, run hairball as one step of the job. Any status other than 0 fails the step.
 

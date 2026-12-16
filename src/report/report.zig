@@ -48,7 +48,7 @@ pub fn summarize(files: []const score.FileScore, options: Options) Summary {
     var summary: Summary = .{};
     for (files) |*file| {
         summary.files += 1;
-        summary.score += file.score;
+        summary.score +|= file.score;
         summary.unparsed_files += @intFromBool(file.unparsed.len != 0);
         for (file.containers) |*container| add_container(&summary, container, options);
     }

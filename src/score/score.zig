@@ -11,6 +11,8 @@ const prefilter = @import("prefilter");
 const tags = @import("score_tags.zig");
 const Walker = @import("score_walker.zig").Walker;
 
+pub const constants = @import("constants.zig");
+
 const Allocator = std.mem.Allocator;
 
 extern fn tree_sitter_systemverilog() callconv(.c) *const tree_sitter.Language;
@@ -77,7 +79,11 @@ pub const FileScore = struct {
     unparsed: []const LineRange,
 };
 
-pub const Error = Allocator.Error || error{ParseFailed};
+pub const Error = Allocator.Error || error{
+    ParseFailed,
+    /// The syntax tree has more than `constants.tree_depth_max` levels.
+    TreeTooDeep,
+};
 
 /// A parser that scores one file after the other.
 pub const Engine = struct {
@@ -101,6 +107,10 @@ pub const Engine = struct {
 
     /// Scores `source`. The result is in `arena`, except `path`, which stays the caller's.
     /// The caller may free `source` after the call.
+    ///
+    /// The walk takes one frame of the stack for each level of the tree, so the caller needs
+    /// `constants.stack_len` bytes of stack. A tree that is deeper than
+    /// `constants.tree_depth_max` gives `error.TreeTooDeep` and no score.
     pub fn score(self: *Engine, arena: Allocator, path: []const u8, source: []const u8) Error!FileScore {
         const text = try prefilter.blank_macro_arguments(self.gpa, source);
         defer self.gpa.free(text);

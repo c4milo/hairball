@@ -56,7 +56,7 @@ pub const help = std.fmt.comptimePrint(
     \\  -h, --help            print this text
     \\
     \\Exit status: 0 when all is well, 1 when a score is over a limit, 2 for a wrong
-    \\argument or a file that could not be read.
+    \\argument or a file that could not be read or scored.
     \\
 , .{constants.unit_limit_default});
 

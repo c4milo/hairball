@@ -39,6 +39,17 @@ test "summarize counts the units and the scores over a limit" {
     try testing.expectEqual(@as(u32, 0), summary.containers_over_limit);
 }
 
+test "the total of a run stops at the largest number of its type" {
+    const score_max = std.math.maxInt(u32);
+    const huge = [_]score.FileScore{
+        .{ .path = "a.sv", .score = score_max, .containers = &.{}, .unparsed = &.{} },
+        .{ .path = "b.sv", .score = 1, .containers = &.{}, .unparsed = &.{} },
+    };
+    const summary = report.summarize(&huge, .{});
+    try testing.expectEqual(@as(u32, 2), summary.files);
+    try testing.expectEqual(@as(u32, score_max), summary.score);
+}
+
 test "a score equal to the limit passes" {
     try testing.expect(!report.is_over(15, 15));
     try testing.expect(report.is_over(16, 15));

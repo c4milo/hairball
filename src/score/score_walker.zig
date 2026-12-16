@@ -63,6 +63,8 @@ pub const Walker = struct {
     tags: []const Tag,
     /// On the node that the walk reads.
     cursor: tree_sitter.TreeCursor,
+    /// How many levels of the tree the walk is in: 1 at the root, 0 outside the walk.
+    depth: u32 = 0,
 
     containers: std.ArrayList(ContainerBuilder) = .empty,
     /// The containers around the node that the walk reads, outermost first.
@@ -84,9 +86,11 @@ pub const Walker = struct {
 
     /// Walks the tree under `root` and returns the score of the file.
     pub fn run(self: *Walker, root: Node, path: []const u8) Error!score.FileScore {
+        assert(self.depth == 0);
         try directives.find_include_guard(self);
         self.cursor.reset(root);
         try self.visit(root, 0, false);
+        assert(self.depth == 0);
         // The walk closed each container and each unit that it opened.
         assert(self.open_containers.items.len == 0);
         assert(self.unit == null);
@@ -218,7 +222,8 @@ pub const Walker = struct {
         if (cost == 0) assert(nesting == 0);
         const reference = self.unit orelse try self.scope_unit();
         const unit = self.unit_pointer(reference);
-        unit.score += cost;
+        // A score stops at the largest number of its type.
+        unit.score +|= cost;
         try unit.increments.append(self.arena, .{ .line = line, .cost = cost, .nesting = nesting, .what = what });
     }
 
@@ -307,6 +312,13 @@ pub const Walker = struct {
     /// `in_condition` says that `node` is the test of a condition, where `&` and `|` count
     /// (section 4.3, V3).
     pub fn visit(self: *Walker, node: Node, nesting: u32, in_condition: bool) Error!void {
+        // Each level of the tree takes a frame of the stack, so the depth has a limit.
+        if (self.depth == constants.tree_depth_max) return error.TreeTooDeep;
+        self.depth += 1;
+        defer self.depth -= 1;
+        // The nesting grows by 1 a level at most.
+        assert(nesting < self.depth);
+
         if (node.isError()) return directives.unparsed_region(self, node);
         if (node.isMissing()) return self.add_unparsed(node);
 

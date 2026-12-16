@@ -2,6 +2,21 @@
 
 //! The limits of the scorer.
 
+/// The most levels of the syntax tree that the walk goes down. A file with deeper code is not
+/// scored: `Engine.score` returns `error.TreeTooDeep`. Code with no score, such as an
+/// assertion, may be deeper. The deepest file of the four open-source designs of
+/// docs/metric.md, section 8, has 111 levels.
+pub const tree_depth_max = 8192;
+
+/// The most bytes of the stack that the walk may take for one level of the tree. A debug
+/// build takes about 2,100 for the construct that costs the most, a run of `||`, and a
+/// release build about 700.
+pub const frame_len_max = 4096;
+
+/// The bytes of the stack that the walk of the deepest tree may take: 32 MiB. build.zig gives
+/// the program and the tests a stack of this size.
+pub const stack_len = tree_depth_max * frame_len_max;
+
 /// The most bytes of a name that a unit or a container keeps. A longer name is cut and ends
 /// with `name_cut_mark`.
 pub const name_len_max = 60;
