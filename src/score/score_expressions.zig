@@ -14,8 +14,12 @@ const Error = score.Error;
 /// An expression. `in_condition` says that it is the test of a condition, where `&` and `|`
 /// count as `&&` and `||` (V3).
 pub fn expression(walker: *Walker, node: Node, nesting: u32, in_condition: bool) Error!void {
-    // With no operator, the node holds another expression and nothing else.
-    const operator = node.childByFieldName("operator") orelse return walker.children(nesting, in_condition);
+    const operator = node.childByFieldName("operator") orelse {
+        // With no operator, the node is the `? :` of a constant expression, or it holds another
+        // expression and nothing else.
+        if (is_ternary(walker, node)) return ternary(walker, node, nesting);
+        return walker.children(nesting, in_condition);
+    };
     if (node.childByFieldName("left") == null) {
         // One operand. What is under `!` or `~` is still the condition. Under each other
         // operator it is data.
@@ -69,7 +73,8 @@ const TernaryPart = enum { condition, when_true, when_false };
 
 /// `test ? a : b`: +1 and the nesting penalty, and both sides are one level deeper. A `? :`
 /// that is the false side of another is a link of a chain: +1 with no penalty, at the level of
-/// the first one (V2).
+/// the first one (V2). The one of a constant expression, such as the value of a `localparam`,
+/// costs the same.
 pub fn ternary(walker: *Walker, node: Node, nesting: u32) Error!void {
     const line = walk.line_of(walk.child_token(node, "?") orelse node);
     if (walker.take_pending(node) != null) {
@@ -83,6 +88,16 @@ pub fn ternary(walker: *Walker, node: Node, nesting: u32) Error!void {
             try ternary_part(walker, part, child, nesting);
         } else part = part_after(part, child);
     }
+}
+
+/// Whether `node` is a `? :`. The grammar gives the one of a constant expression no kind of
+/// its own: it is a `constant_expression` with a `?` among its children.
+fn is_ternary(walker: *const Walker, node: Node) bool {
+    return switch (walker.tag_of(node)) {
+        .conditional_expression => true,
+        .expression => walk.child_token(node, "?") != null,
+        else => false,
+    };
 }
 
 fn part_after(part: TernaryPart, token: Node) TernaryPart {
@@ -101,7 +116,7 @@ fn ternary_part(walker: *Walker, part: TernaryPart, child: Node, nesting: u32) E
 
 fn false_side(walker: *Walker, child: Node, nesting: u32) Error!void {
     const inner = walker.unwrap(child);
-    if (walker.tag_of(inner) != .conditional_expression) return walker.visit(child, nesting + 1, false);
+    if (!is_ternary(walker, inner)) return walker.visit(child, nesting + 1, false);
     walker.pending = .{ .node = inner };
     try walker.visit(child, nesting, false);
 }

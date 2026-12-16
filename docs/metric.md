@@ -103,6 +103,7 @@ In RTL a `for` loop does not run over time. The tools unroll it into copies of t
 |---|---|---|---|---|
 | `cond ? a : b` | +1 | yes | yes, both sides | Same as Sonar. It is an `if` / `else` in one expression. |
 | `? :` on the false side of another `? :` (V2) | +1 | no | no, it stays at the level of the first one | A chain `c1 ? a : c2 ? b : c` is how a priority choice is written in an `assign`, where `if` is not allowed. It reads top to bottom like `else if`, so it is charged like `else if`. |
+| `? :` in a constant expression (V6) | the same as any other `? :` | the same | the same | The value of a `localparam`, the test of a generate `if` and the range of a declaration are fixed when the design is built. The reader still has to follow the choice to know a width or a mode, as with a generate `if`. A chain there is charged as a chain. |
 | A run of `&&` or of `\|\|` | +1 per run | no | no | Same as Sonar. `a && b && c` is 1. `a && b \|\| c` is 2. |
 | `&` and `\|` inside a condition (V3) | counted as `&&` and `\|\|` | no | no | See below. |
 | `!`, `~`, `^`, comparisons, arithmetic, shifts | 0 | | | Same as Sonar. |
@@ -181,7 +182,7 @@ A unit is the smallest thing that gets its own score. It plays the part that a m
 | `initial`, `final` block | the keyword and its line |
 | `function`, `task`, and the constructor of a class | `function` or `task` and its name: `task wait_for_ack` |
 | Continuous assignment: `assign x = ...;`, or a declaration with a value such as `wire x = ...;` | `assign` and the target signal: `assign x` |
-| Module scope | `module scope`: one line per module for everything else that can score, which is generate constructs, `` `ifdef `` outside a unit, and expressions in instance port lists |
+| Module scope | `module scope`: one line per module for everything else that can score, which is generate constructs, `` `ifdef `` outside a unit, and expressions in instance port lists and in declarations, such as the value of a `localparam` |
 
 A unit costs nothing by itself. A module with 30 plain registers and 30 plain assigns scores 0.
 
@@ -483,9 +484,11 @@ endtask
 
 ## 8. Worked examples: open-source designs
 
-These are the results of `hairball` 0.1.1 on four open-source designs, run on 2026-12-16. No file of these designs is part of this repository.
+These are the results of `hairball` on four open-source designs, run on 2026-12-16 with the rules of this document. No file of these designs is part of this repository.
 
 Release 0.1.0 scores four testbench files of PicoRV32 higher than these tables do. Each of them has an `` `ifdef `` in the middle of a port list or a parameter list. Release 0.1.0 lost count of the open `` `ifdef `` there, so the rest of the file was one level too deep.
+
+Releases 0.1.0 and 0.1.1 score 31 units lower than these tables do, 87 points in all. They gave no charge to a `? :` in a constant expression (V6). These designs have 73 of them, all in the value of a `parameter` or a `localparam`.
 
 | Design | Source | Commit | License | What was scored |
 |---|---|---|---|---|
@@ -498,10 +501,10 @@ Release 0.1.0 scores four testbench files of PicoRV32 higher than these tables d
 
 | Design | Files | Units | Total score | Highest unit | Files with a region that did not parse |
 |---|---|---|---|---|---|
-| PicoRV32 | 41 | 458 | 2822 | 447 | 12 |
+| PicoRV32 | 41 | 458 | 2825 | 447 | 12 |
 | SERV | 18 | 293 | 459 | 58 | 0 |
-| Ibex | 33 | 2074 | 3591 | 349 | 0 |
-| OpenTitan (the three folders) | 208 | 3122 | 3323 | 90 | 2 |
+| Ibex | 33 | 2074 | 3619 | 349 | 0 |
+| OpenTitan (the three folders) | 208 | 3122 | 3379 | 90 | 2 |
 
 The highest units are what a reader of these designs would expect:
 
@@ -522,11 +525,11 @@ A continuous assignment is a unit, and most of them score 0: Ibex has 1669 and O
 |---|---|---|---|---|---|---|---|---|---|---|
 | PicoRV32 | 244 | 69 | 3 | 11 | 22 | 43 | 91 | 40 | 19 | 11 |
 | SERV | 49 | 5 | 2 | 8 | 15 | 37 | 58 | 5 | 5 | 1 |
-| Ibex | 405 | 96 | 2 | 5 | 13 | 30 | 69 | 32 | 24 | 12 |
-| OpenTitan | 829 | 380 | 1 | 3 | 9 | 16 | 41 | 42 | 13 | 4 |
-| All four | 1527 | 550 | 2 | 5 | 12 | 21 | 69 | 119 | 61 | 28 |
+| Ibex | 405 | 96 | 2 | 5 | 13 | 30 | 74 | 32 | 24 | 12 |
+| OpenTitan | 829 | 380 | 1 | 3 | 9 | 17 | 41 | 47 | 13 | 4 |
+| All four | 1527 | 550 | 2 | 5 | 13 | 22 | 73 | 124 | 61 | 28 |
 
-How to read it: in these designs, 9 blocks in 10 score 12 or less. About 1 block in 13 scores more than 15, and about 1 in 25 scores more than 25. This was the input for choice T1 in section 9. With the default threshold of 15, 119 of the 1527 blocks are over it.
+How to read it: in these designs, 9 blocks in 10 score 13 or less. About 1 block in 12 scores more than 15, and about 1 in 25 scores more than 25. This was the input for choice T1 in section 9. With the default threshold of 15, 124 of the 1527 blocks are over it.
 
 ### Checked by hand
 
@@ -536,7 +539,7 @@ Three files were scored by hand, line by line, and compared with `hairball --exp
 |---|---|---|
 | `serv/rtl/serv_bufreg.v` | 38 | generate `if` and `else if` whose depth carries into `always` blocks and assignments, `? :` chains, `&` in the test of a `? :` |
 | `ibex/rtl/ibex_csr.sv` | 5 | two reset frames, each with an `else if` after it, one of them inside a generate `if` |
-| `ibex/rtl/ibex_counter.sv` | 16 | `` `ifdef `` with `` `else ``, nested generate `if` and `else`, two reset frames that score 0 |
+| `ibex/rtl/ibex_counter.sv` | 18 | `` `ifdef `` with `` `else ``, a `? :` in a `localparam` inside the `` `ifdef ``, nested generate `if` and `else`, two reset frames that score 0 |
 
 One more check does not depend on the rules: the number of `assign` units that the tool finds is equal to the number of lines that start with `assign` in Ibex (1669) and in OpenTitan's three folders (2293).
 
@@ -571,6 +574,7 @@ Each row is a decision for the project owner. Sections 4 to 7 assume the recomme
 | V3 | Do `&` and `\|` count as logical operators? | (a) Only inside conditions. (b) Never, only `&&` and `\|\|`. (c) Everywhere. | (a). Under (b) the score depends on a style habit. Under (c) bit masks in data paths get charged. | Decided 2026-12-15: (a) |
 | V4 | How is `case (1'b1)` charged? | (a) Like an `if` / `else if` chain, +1 per item. (b) +1 like any `case`. | (a). Each item is a free-form condition, which is the exact reason Sonar gives for charging `else if` chains more than `switch`. | Decided 2026-12-15: (a) |
 | V5 | Does `generate` and `` `ifdef `` depth carry into the blocks inside? | (a) Yes, as Sonar does for `#if`. (b) No. They are charged at module scope only and blocks always start at level 0. | (a). It follows the paper. The price is that the same block scores more when it sits inside a `generate`. | Decided 2026-12-15: (a) |
+| V6 | Is a `? :` in a constant expression charged, such as the value of a `localparam`? | (a) Yes, like any other `? :`. (b) No, a choice between parameter values is free. | (a). The metric already charges choices that are settled when the design is built, such as a generate `if`, and it charges an `&&` in the same expression. Under (b) an 8-way chain costs 0 in a `localparam` and 7 in an `assign`. The price is that a module with many derived parameters scores more. | Decided 2026-12-16: (a). Releases 0.1.0 and 0.1.1 did not charge it |
 | R1 | How do units roll up to a module? | (a) Plain sum, with the unit count and highest unit shown next to it. (b) Sum plus a cost per block. | (a). A cost per block would push people toward fewer, larger blocks. | Decided 2026-12-15: (a) |
 | H1 | Do hardware extras add points: a signal assigned in many branches, mixed `=` and `<=`, number of states? | (a) No. (b) Yes, some of them. | (a) for the score. Any of them can become a separate column later if real designs show a need. | Decided 2026-12-15: (a) |
 | T1 | Does the tool ship with a default threshold? | (a) No default until the tool has run on real designs and the spread of scores is known. (b) A fixed number from day one. | (a). The paper gives no number. Sonar's own rule has a default for software, but I could not load the rule page on 2026-12-15 to confirm the value, so it is not quoted here. | Decided 2026-12-15: (a), and after the run of section 8 the default is 15 for a unit. The container total has no default |

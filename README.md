@@ -243,8 +243,8 @@ The method is Sonar's Cognitive Complexity[^paper], adapted to hardware code. A 
 hairball was run on four open-source designs: PicoRV32, SERV, Ibex and part of OpenTitan. Leaving out `assign` statements, they hold 1527 units:
 
 - Half of them score 2 or less.
-- 9 in 10 score 12 or less.
-- About 1 in 13 scores more than 15, and about 1 in 25 scores more than 25.
+- 9 in 10 score 13 or less.
+- About 1 in 12 scores more than 15, and about 1 in 25 scores more than 25.
 - The highest is 447: the main state machine of PicoRV32, one `always` block of about 570 lines.
 
 The default limit is 15. Expect hairball to report some units the first time you run it on an existing design. Section 8 of [docs/metric.md](docs/metric.md) has the full tables.

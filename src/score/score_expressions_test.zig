@@ -85,6 +85,80 @@ test "expressions outside the always blocks" {
         \\endmodule
         \\
         },
+        // A `? :` in a constant expression costs what any other `? :` costs.
+        .{ .name = "the value of a localparam", .score = 1, .source =
+        \\module flat #(parameter bit WIDE = 0);
+        \\  localparam int WIDTH = WIDE ? 32 : 16;
+        \\endmodule
+        \\
+        },
+        .{ .name = "the default of a parameter", .score = 1, .source =
+        \\module flat #(parameter bit WIDE = 0, parameter int WIDTH = WIDE ? 32 : 16);
+        \\endmodule
+        \\
+        },
+        .{ .name = "a chain in a localparam (V2)", .score = 3, .source =
+        \\module flat #(parameter int N = 4);
+        \\  localparam int BITS = (N <= 4) ? 2 : (N <= 16) ? 4 : (N <= 64) ? 6 : 8;
+        \\endmodule
+        \\
+        },
+        .{ .name = "a chain in a localparam, through parentheses", .score = 2, .source =
+        \\module flat #(parameter int N = 4);
+        \\  localparam int BITS = (N <= 4) ? 2 : ((N <= 16) ? 4 : 6);
+        \\endmodule
+        \\
+        },
+        .{ .name = "nested on the true side of a localparam", .score = 3, .source =
+        \\module flat #(parameter bit A = 0, parameter bit B = 0);
+        \\  localparam int MODE = A ? (B ? 3 : 2) : 0;
+        \\endmodule
+        \\
+        },
+        .{ .name = "&& in the test of a constant ?:", .score = 2, .source =
+        \\module flat #(parameter bit A = 0, parameter bit B = 0);
+        \\  localparam int MODE = (A && B) ? 1 : 0;
+        \\endmodule
+        \\
+        },
+        // The test of a `? :` is a condition, in a constant expression too (V3).
+        .{ .name = "& in the test of a constant ?:", .score = 2, .source =
+        \\module flat #(parameter bit A = 0, parameter bit B = 0);
+        \\  localparam int MODE = (A & B) ? 1 : 0;
+        \\endmodule
+        \\
+        },
+        .{ .name = "a localparam in a generate if is one level deep", .score = 3, .source =
+        \\module flat #(parameter bit SMALL = 0, parameter bit WIDE = 0);
+        \\  if (SMALL) begin : g_small
+        \\    localparam int WIDTH = WIDE ? 32 : 16;
+        \\  end
+        \\endmodule
+        \\
+        },
+        .{ .name = "the test of a generate if", .score = 2, .source =
+        \\module flat #(parameter bit A = 0, parameter bit B = 0, parameter bit C = 0) (output logic y);
+        \\  if (A ? B : C) begin : g_on
+        \\    assign y = 1'b1;
+        \\  end
+        \\endmodule
+        \\
+        },
+        .{ .name = "the range of a declaration", .score = 1, .source =
+        \\module flat #(parameter bit WIDE = 0);
+        \\  logic [(WIDE ? 8 : 4)-1:0] bus;
+        \\endmodule
+        \\
+        },
+        .{ .name = "a localparam of a function goes to the function", .score = 1, .source =
+        \\module flat #(parameter bit WIDE = 0);
+        \\  function automatic int width();
+        \\    localparam int WIDTH = WIDE ? 32 : 16;
+        \\    return WIDTH;
+        \\  endfunction
+        \\endmodule
+        \\
+        },
         .{ .name = "a module with no branches", .score = 0, .source =
         \\module flat(input logic clk, input logic [7:0] d, output logic [7:0] q);
         \\  logic [7:0] sum;
