@@ -1,0 +1,57 @@
+# Runs the job that the README shows in "Run it in CI", so that the example people copy is
+# known to work on a hosted runner. The job `hairball` at the end of this file is that job,
+# line for line, with one change: it scores `examples/after`, because this repository has no
+# folder `rtl`. The job `in-step` fails when the two differ. Both start when the README or
+# this file changes, and by hand. After a release, write its version and the SHA-256 of its
+# x86-64 Linux archive in both places.
+name: readme
+
+on:
+  push:
+    branches: [main]
+    paths: [README.md, .github/workflows/readme.yml]
+  pull_request:
+    paths: [README.md, .github/workflows/readme.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  in-step:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Each side is the text from the line `  hairball:` to the end: of the workflow in the
+      # README, and of this file. So the job `hairball` has to stay the last job here.
+      - name: Compare the job of the README with the job of this file
+        run: |
+          awk '
+            /^### Run it in CI$/ { part = 1 }
+            part && /^```yaml$/ { code = 1; next }
+            code && /^```$/ { exit }
+            code && /^  hairball:$/ { job = 1 }
+            job
+          ' README.md | sed 's|run: hairball rtl$|run: hairball examples/after|' > "$RUNNER_TEMP/readme_job.txt"
+          awk '/^  hairball:$/ { job = 1 } job' .github/workflows/readme.yml > "$RUNNER_TEMP/this_job.txt"
+          test -s "$RUNNER_TEMP/readme_job.txt"
+          diff "$RUNNER_TEMP/readme_job.txt" "$RUNNER_TEMP/this_job.txt"
+
+  hairball:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: v0.2.0
+      SHA256: 3d0a91d5c97b1bef5fcc0435ddf7c0714b340f4d5f6993d08d9b3ef2a9b07654
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install hairball
+        run: |
+          cd "$RUNNER_TEMP"
+          name="hairball-$VERSION-x86_64-linux"
+          curl -fsSLO "https://github.com/c4milo/hairball/releases/download/$VERSION/$name.tar.gz"
+          echo "$SHA256  $name.tar.gz" | sha256sum --check
+          tar -xzf "$name.tar.gz"
+          echo "$PWD/$name" >> "$GITHUB_PATH"
+      - name: Score the RTL
+        run: hairball examples/after
