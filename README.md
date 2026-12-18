@@ -10,6 +10,7 @@ Use it to:
 
 - find the blocks that deserve a second look in a code review
 - keep new code under a limit [in CI](#run-it-in-ci)
+- start on a design that already exists, with a [baseline](#start-with-a-baseline) of the scores it has today
 - see which lines make a block hard to follow
 
 > [!NOTE]
@@ -247,7 +248,7 @@ hairball was run on four open-source designs: PicoRV32, SERV, Ibex and part of O
 - About 1 in 12 scores more than 15, and about 1 in 25 scores more than 25.
 - The highest is 447: the main state machine of PicoRV32, one `always` block of about 570 lines.
 
-The default limit is 15. Expect hairball to report some units the first time you run it on an existing design. Section 8 of [docs/metric.md](docs/metric.md) has the full tables.
+The default limit is 15. Expect hairball to report some units the first time you run it on an existing design. [Start with a baseline](#start-with-a-baseline) shows how to accept those and still stop new ones. Section 8 of [docs/metric.md](docs/metric.md) has the full tables.
 
 ## Use it
 
@@ -276,8 +277,8 @@ examples/before/uart_rx.sv:17: error: [module-score] module uart_rx scored 45 (m
 | Exit status | Meaning |
 |:---:|:---|
 | 0 | every file was scored, and no score is over a limit |
-| 1 | a unit or a container is over its limit |
-| 2 | a wrong argument, a file that could not be read or scored, or with `--strict` a file with a region that did not parse |
+| 1 | a unit or a container is over its limit and no [baseline](#start-with-a-baseline) covers it, or a line of the baseline is out of date |
+| 2 | a wrong argument, a file that could not be read or scored, a baseline that could not be read or written, or with `--strict` a file with a region that did not parse |
 
 hairball does not score a file that is larger than 64 MiB, or one whose syntax tree is deeper than 8,192 levels. It names the file on the standard error and scores the rest. The deepest file of the four designs above has 111 levels, so only generated code gets near the second limit.
 
@@ -339,14 +340,101 @@ For another release, change `VERSION` and `SHA256`. For a runner on arm64 Linux,
 
 Another CI system runs the same three commands, `curl`, `sha256sum` and `tar`, on any Linux image that has them. Only the line with `GITHUB_PATH` is specific to GitHub Actions. It puts the folder of the program on the `PATH` of the steps that follow.
 
-A design that already exists will likely fail its first run. There are two ways to start:
+A design that already exists will likely fail its first run. [Start with a baseline](#start-with-a-baseline) shows how to accept the scores it has today, and two ways to start without one.
+
+### Start with a baseline
+
+A design that already exists has units over the limit, and nobody cleans them all up before the first CI run. A baseline is a file that records the scores that are over a limit today. With it, hairball fails only for what the file does not record: a new unit over the limit, or a recorded unit that got worse.
+
+> [!NOTE]
+> The two baseline options are in the code on `main`. Release 0.2.0 does not have them. Until the next release, build hairball yourself to use them.
+
+Write the baseline once, and commit it with the design:
+
+```bash
+hairball --write-baseline hairball-baseline.txt rtl
+```
+
+Then give it to each run:
+
+```bash
+hairball --baseline hairball-baseline.txt rtl
+```
+
+```text
+SCORE  UNIT       CONTAINER       LOCATION
+   45  always_ff  module uart_rx  rtl/uart_rx.sv:63
+
+TOTAL  UNITS    MAX  CONTAINER       LOCATION
+   45      3     45  module uart_rx  rtl/uart_rx.sv:17
+
+1 files, 1 containers, 3 units, score 45, highest unit 45
+1 units over the limit of 15, 1 of them in the baseline
+```
+
+The report still ranks every unit. The block that scores 45 has no `error:` line, because the baseline records it at 45. The exit status is 0.
+
+**A recorded unit that gets worse fails the run.** One more nested `if` in that block takes it to 47:
+
+```text
+rtl/uart_rx.sv:63: error: [unit-score] always_ff in module uart_rx scored 47 (max 15, the baseline records 45)
+```
+
+A unit over the limit that the baseline has no line for ends with `(max 15, not in the baseline)`.
+
+**A recorded unit that gets better fails the run too**, until the baseline is written again. This is the run after the cleanup of the [example](#example-clean-up-a-block-that-scores-45):
+
+```text
+hairball-baseline.txt:5: error: [baseline] always_ff in module uart_rx of rtl/uart_rx.sv is recorded at 45 and is no longer over the limit
+
+1 files, 1 containers, 16 units, score 29, highest unit 10
+0 units over the limit of 15, 0 of them in the baseline
+1 lines of the baseline are out of date; --write-baseline writes it again
+```
+
+Run the first command again and commit the file with the cleanup. The file then no longer holds the old score. If the block grows back later, the run fails until someone adds a line to the baseline, and a reviewer sees that line in the diff. If the old line could stay, the block could grow back to 45 with no error.
+
+The baseline is a text file with one line for each recorded score. The fields of a line are parted by a tab:
+
+```text
+# hairball baseline 1
+# Each line is a unit, or the total of a container, that was over its limit when this
+# file was written. Fields, parted by a tab: score, kind, name, container, and the
+# path from this folder. Do not edit it: `hairball --write-baseline` writes it again.
+45	always_ff	-	module uart_rx	rtl/uart_rx.sv
+```
+
+| Field | In the line above | Meaning |
+|:---|:---|:---|
+| score | `45` | the score when the file was written |
+| kind | `always_ff` | the kind of the unit, or `total` for the total of a container |
+| name | `-` | the name of the unit, or `-` when it has none |
+| container | `module uart_rx` | the container that holds the unit |
+| path | `rtl/uart_rx.sv` | the source file, from the folder of the baseline file |
+
+How hairball matches the lines of the file to the units of a run:
+
+- **A line holds no line number.** Code that moves inside a file, or that is added above a block, does not change the baseline.
+- **A unit with a name is matched by its name.** A block with a label (`begin : p_rx`), a function and a task have a name. An `assign` has the name of the signal it drives.
+- **Blocks with no label are matched as a group.** Nothing tells an `always` block with no label from the next one. So for each module and each kind of block, hairball compares the scores over the limit with the scores in the file, the highest with the highest. The run passes when the two lists are equal. If two such blocks of one module trade their scores, the run passes too. Give a block a label to record it on its own.
+- **A rename needs a new baseline.** A unit that gets another name, or that moves to another module or file, is a new unit for the baseline.
+- **Paths start at the folder of the baseline file.** So hairball can run from any folder, with relative or absolute paths.
+- **A run may score part of the design.** A line for a file that exists and that the run did not score is left alone. A line for a file that is gone is out of date.
+- **The total of a container has a line too**, with the kind `total`, when the run sets `--module-threshold`.
+- **Write the baseline with the limits that CI uses.** The file holds the scores over the limits of the run that wrote it. After a change of `--threshold` or `--module-threshold`, write it again.
+
+`--write-baseline` writes nothing when a path could not be read or scored, so a design that was only partly read does not become the baseline. The two options do not go together in one run.
+
+In the job of [Run it in CI](#run-it-in-ci), the last step becomes `hairball --baseline hairball-baseline.txt rtl`.
+
+Two other ways to start need no baseline:
 
 - Leave out the files that hold the units over the limit, each with an `--exclude`. Take a file back in when its units are cleaned up.
 - Raise `--threshold` to the highest score of the design, and lower it as the highest units are cleaned up. Until then, new code may score that high too. `hairball --top 1 --no-threshold rtl` shows that score.
 
 ### See where a score comes from
 
-`--explain` lists every point of every score with its line. A score over its limit is marked.
+`--explain` lists every point of every score with its line. A score over its limit is marked. With a baseline, the mark also says if the baseline covers the score.
 
 ```bash
 hairball --explain examples/before/uart_rx.sv
@@ -385,7 +473,7 @@ The line `+0  reset frame` is the reset `if` / `else` around the block. It is fr
 
 ### Read the report from a script
 
-`--json` writes one object: the tool and its version, the limits, the totals, then each file with its containers, its units and their increments. The exit status is the same as for the table.
+`--json` writes one object: the tool and its version, the limits, the totals, then each file with its containers, its units and their increments. The exit status is the same as for the table. With `--baseline`, `baseline` holds the path of the file and each of its lines that is out of date, and `in_baseline` is true for a score that the baseline covers.
 
 ```bash
 hairball --json testdata/snippets/01_mux_assign.sv
@@ -410,8 +498,12 @@ hairball --json testdata/snippets/01_mux_assign.sv
     "max_unit": 1,
     "unparsed_files": 0,
     "units_over_limit": 0,
-    "containers_over_limit": 0
+    "containers_over_limit": 0,
+    "units_in_baseline": 0,
+    "containers_in_baseline": 0,
+    "baseline_stale": 0
   },
+  "baseline": null,
   "files": [
     {
       "path": "testdata/snippets/01_mux_assign.sv",
@@ -425,6 +517,7 @@ hairball --json testdata/snippets/01_mux_assign.sv
           "score": 1,
           "max_unit": 1,
           "over_limit": false,
+          "in_baseline": false,
           "units": [
             {
               "kind": "assign",
@@ -432,6 +525,7 @@ hairball --json testdata/snippets/01_mux_assign.sv
               "line": 8,
               "score": 1,
               "over_limit": false,
+              "in_baseline": false,
               "increments": [
                 {
                   "line": 8,
@@ -459,6 +553,8 @@ hairball --json testdata/snippets/01_mux_assign.sv
 | `--no-threshold` | set no limit for a unit | |
 | `--module-threshold N` | exit with status 1 when a container scores more than N | no limit |
 | `--exclude PATH` | leave out the files and folders named PATH, at any depth. Give it once for each path | nothing is left out |
+| `--baseline FILE` | pass a score over a limit when FILE records it, and exit with status 1 when a line of FILE is out of date. See [Start with a baseline](#start-with-a-baseline) | no baseline |
+| `--write-baseline FILE` | write each score that is over a limit to FILE, as the baseline for the runs that follow | |
 | `--top N` | list only the N units with the highest scores. The table of containers stays whole | every unit |
 | `--all` | list the units and containers that score 0 too | |
 | `--explain` | list each increment of each score, with its line | |
@@ -468,7 +564,7 @@ hairball --json testdata/snippets/01_mux_assign.sv
 | `--version` | print the version | |
 | `-h`, `--help` | print the help | |
 
-When `--threshold` and `--no-threshold` are both given, the last one holds.
+When `--threshold` and `--no-threshold` are both given, the last one holds. `--baseline` and `--write-baseline` do not go together.
 
 ## What the score cannot tell you
 
@@ -498,7 +594,7 @@ zig build test
 This runs everything a change has to pass:
 
 - The tests of each module. `zig build test-score` and the like run one module alone.
-- A comparison of what the program prints for `testdata/` and `examples/` with the stored expected results in `testdata/expected/`. After a change of behaviour, `zig build test -Dupdate-golden` writes them again. Read the diff before you commit it.
+- A comparison of what the program prints for `testdata/` and `examples/` with the stored expected results in `testdata/expected/`. After a change of behaviour, `zig build test -Dupdate-golden` writes them again, and the stored baseline `testdata/baseline/same.txt` with them. Read the diff before you commit it.
 - The lint and the cognitive complexity limit of [pepegrillo](https://github.com/c4milo/pepegrillo) over hairball's own Zig code. A function scores 15 or less, a file holds 500 lines or less, a number over 1 has a name, and a module imports another by its name. `tools/lint.zig` holds the rules and their settings.
 - The format check, `zig fmt`.
 
@@ -529,10 +625,12 @@ npx hyperframes@0.9.52 render docs/demo --format gif --fps 15 -o docs/demo/hairb
 | `examples/` | a UART receiver before and after a cleanup, and its testbench. Written for this project |
 | `src/prefilter/` | blanks the arguments of macro calls before the parser sees the file |
 | `src/score/` | the scorer: one walk over the syntax tree of a file |
+| `src/baseline/` | the baseline file, and the comparison of its lines with the scores of a run |
 | `src/report/` | the table, the `--explain` list and the JSON |
 | `src/cli/` | the arguments, the search for files and the exit status |
 | `testdata/snippets/` | the 15 examples of `docs/metric.md`, written for this project |
 | `testdata/limits/` | a file with one unit at the default limit and one unit over it |
+| `testdata/baseline/` | a small design and two baselines for it: one that is up to date and one that is older |
 | `testdata/expected/` | the stored expected results |
 | `tools/` | hairball's settings for pepegrillo's lint, complexity score and commit linter, and the script that installs Zig in CI |
 
