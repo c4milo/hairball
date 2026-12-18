@@ -3,8 +3,8 @@
 //! The limits of the scorer.
 
 /// The most levels of the syntax tree that the walk goes down. A file with deeper code is not
-/// scored: `Engine.score` returns `error.TreeTooDeep`. Code with no score, such as an
-/// assertion, may be deeper. The deepest file of the four open-source designs of
+/// scored: `Engine.score` returns `error.TreeTooDeep`. Code with no score, such as a
+/// covergroup, may be deeper. The deepest file of the four open-source designs of
 /// docs/metric.md, section 8, has 111 levels.
 pub const tree_depth_max = 8192;
 

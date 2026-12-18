@@ -6,10 +6,10 @@
     "module": null
   },
   "summary": {
-    "files": 15,
-    "containers": 15,
-    "units": 23,
-    "score": 60,
+    "files": 16,
+    "containers": 16,
+    "units": 25,
+    "score": 69,
     "max_unit": 10,
     "unparsed_files": 0,
     "units_over_limit": 2,
@@ -802,6 +802,86 @@
                   "line": 12,
                   "cost": 2,
                   "nesting": 1,
+                  "what": "if"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "testdata/snippets/16_class_constraint.sv",
+      "score": 9,
+      "unparsed": [],
+      "containers": [
+        {
+          "kind": "class",
+          "name": "packet",
+          "line": 3,
+          "score": 9,
+          "max_unit": 5,
+          "over_limit": false,
+          "in_baseline": false,
+          "units": [
+            {
+              "kind": "constraint",
+              "name": "c_length",
+              "line": 8,
+              "score": 5,
+              "over_limit": false,
+              "in_baseline": false,
+              "increments": [
+                {
+                  "line": 9,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "if"
+                },
+                {
+                  "line": 12,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "->"
+                },
+                {
+                  "line": 13,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "foreach"
+                },
+                {
+                  "line": 14,
+                  "cost": 2,
+                  "nesting": 1,
+                  "what": "if"
+                }
+              ]
+            },
+            {
+              "kind": "task",
+              "name": "send",
+              "line": 20,
+              "score": 4,
+              "over_limit": false,
+              "in_baseline": false,
+              "increments": [
+                {
+                  "line": 21,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "randcase"
+                },
+                {
+                  "line": 24,
+                  "cost": 2,
+                  "nesting": 1,
+                  "what": "if"
+                },
+                {
+                  "line": 28,
+                  "cost": 1,
+                  "nesting": 0,
                   "what": "if"
                 }
               ]

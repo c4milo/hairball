@@ -37,6 +37,8 @@ pub const UnitKind = enum {
     function,
     task,
     assign,
+    /// A `constraint` block of a class (section 4.7, V9).
+    constraint,
     /// What a container holds outside its other units: generate constructs, `` `ifdef `` and
     /// the expressions of declarations and instances (section 5).
     scope,

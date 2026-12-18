@@ -6,6 +6,7 @@ SCORE  UNIT         CONTAINER              LOCATION
 TOTAL  UNITS    MAX  CONTAINER                  LOCATION
    10      1     10  module nested_ifs          testdata/snippets/08_nested_ifs.sv:2
     9      3      9  module fsm_next_state      testdata/snippets/07_fsm_next_state.sv:2
+    9      2      5  class packet               testdata/snippets/16_class_constraint.sv:3
     8      1      8  module logic_runs          testdata/snippets/14_logic_runs.sv:2
     4      1      4  module for_loop            testdata/snippets/10_for_loop.sv:2
     4      3      2  module generate_if         testdata/snippets/11_generate_if.sv:2
@@ -24,6 +25,6 @@ testdata/snippets/07_fsm_next_state.sv:14: error: [unit-score] always_comb in mo
 testdata/snippets/08_nested_ifs.sv:2: error: [module-score] module nested_ifs scored 10 (max 9)
 testdata/snippets/08_nested_ifs.sv:13: error: [unit-score] always_ff in module nested_ifs scored 10 (max 8)
 
-15 files, 15 containers, 23 units, score 60, highest unit 10
+16 files, 16 containers, 25 units, score 69, highest unit 10
 2 units over the limit of 8
 1 containers over the limit of 9

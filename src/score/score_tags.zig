@@ -10,7 +10,7 @@ pub const Tag = enum(u8) {
     other,
     comment,
     macro_definition,
-    /// Section 4.7: assertions, properties, covergroups and constraints.
+    /// Section 4.7: what has no score, such as a property, a covergroup or a `specify` block.
     skipped,
     directive,
     module,
@@ -42,6 +42,20 @@ pub const Tag = enum(u8) {
     case_item,
     loop_statement,
     disable_statement,
+    /// An assertion that can hold statements (V8).
+    assertion,
+    action_block,
+    /// A declared constraint, which is a unit (V9).
+    constraint,
+    constraint_block,
+    constraint_set,
+    constraint_expression,
+    randcase,
+    randcase_item,
+    /// A production of a `randsequence` (V11).
+    rs_production,
+    /// `if`, `repeat` or `case` between the productions of a `randsequence`.
+    rs_branch,
     generate_block,
     conditional_generate,
     if_generate,
@@ -119,29 +133,39 @@ const tag_by_kind = std.StaticStringMap(Tag).initComptime(.{
     .{ "constant_primary", .primary },
     .{ "tf_call", .tf_call },
 
-    .{ "concurrent_assertion_item", .skipped },
-    .{ "assert_property_statement", .skipped },
-    .{ "assume_property_statement", .skipped },
-    .{ "cover_property_statement", .skipped },
-    .{ "cover_sequence_statement", .skipped },
+    .{ "assert_property_statement", .assertion },
+    .{ "assume_property_statement", .assertion },
+    .{ "cover_property_statement", .assertion },
+    .{ "cover_sequence_statement", .assertion },
+    .{ "expect_property_statement", .assertion },
+    .{ "simple_immediate_assert_statement", .assertion },
+    .{ "simple_immediate_assume_statement", .assertion },
+    .{ "simple_immediate_cover_statement", .assertion },
+    .{ "deferred_immediate_assert_statement", .assertion },
+    .{ "deferred_immediate_assume_statement", .assertion },
+    .{ "deferred_immediate_cover_statement", .assertion },
+    .{ "action_block", .action_block },
+
+    .{ "constraint_declaration", .constraint },
+    .{ "extern_constraint_declaration", .constraint },
+    .{ "constraint_block", .constraint_block },
+    .{ "constraint_set", .constraint_set },
+    .{ "constraint_expression", .constraint_expression },
+
+    .{ "randcase_statement", .randcase },
+    .{ "randcase_item", .randcase_item },
+    .{ "rs_production", .rs_production },
+    .{ "rs_if_else", .rs_branch },
+    .{ "rs_repeat", .rs_branch },
+    .{ "rs_case", .rs_branch },
+
     .{ "restrict_property_statement", .skipped },
-    .{ "expect_property_statement", .skipped },
-    .{ "simple_immediate_assert_statement", .skipped },
-    .{ "simple_immediate_assume_statement", .skipped },
-    .{ "simple_immediate_cover_statement", .skipped },
-    .{ "deferred_immediate_assert_statement", .skipped },
-    .{ "deferred_immediate_assume_statement", .skipped },
-    .{ "deferred_immediate_cover_statement", .skipped },
-    .{ "deferred_immediate_assertion_item", .skipped },
     .{ "property_declaration", .skipped },
     .{ "sequence_declaration", .skipped },
     .{ "covergroup_declaration", .skipped },
-    .{ "constraint_declaration", .skipped },
-    .{ "extern_constraint_declaration", .skipped },
     .{ "clocking_declaration", .skipped },
     .{ "specify_block", .skipped },
     .{ "udp_declaration", .skipped },
-    .{ "randsequence_statement", .skipped },
 });
 
 /// The tag of each node kind of `language`, by kind id. The caller owns the table.
@@ -229,8 +253,9 @@ const kinds_by_name = [_][]const u8{
 /// The tokens that the files beside this one compare by name, and those of `logic_of` and
 /// `is_negation`.
 const tokens_by_name = [_][]const u8{
-    "if", "else", "for", "case", "?", ":", "(",
-    "&&", "||",   "&",   "|",    "!", "~",
+    "if", "else",   "for",     "case",     "?", ":", "(",
+    "&&", "||",     "&",       "|",        "!", "~", "{",
+    "->", "repeat", "foreach", "randcase",
 };
 
 /// The fields that the files beside this one read by name.

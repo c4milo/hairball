@@ -5,6 +5,7 @@ const std = @import("std");
 const tree_sitter = @import("tree-sitter");
 const score = @import("score.zig");
 const tags = @import("score_tags.zig");
+const constraints = @import("score_constraints.zig");
 const walk = @import("score_walker.zig");
 
 const Node = tree_sitter.Node;
@@ -25,6 +26,7 @@ pub fn expression(walker: *Walker, node: Node, nesting: u32, in_condition: bool)
         // operator it is data.
         return walker.children(nesting, in_condition and walk.negates(operator));
     }
+    if (walker.in_constraint and walk.is_token(operator, "->")) return constraints.implication(walker, nesting);
     // The operands of a comparison, of arithmetic and of a shift are data.
     if (tags.logic_of(operator.kind(), in_condition) == .none) return walker.children(nesting, false);
     try logical_run(walker, node, nesting, in_condition);

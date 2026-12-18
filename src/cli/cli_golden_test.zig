@@ -159,9 +159,9 @@ test "the JSON report is valid JSON with the score of each snippet" {
     const result = try run(arena, &.{ "--json", snippets });
     const root = (try std.json.parseFromSliceLeaky(std.json.Value, arena, result.out, .{})).object;
     const files = root.get("files").?.array.items;
-    try testing.expectEqual(@as(usize, 15), files.len);
+    try testing.expectEqual(@as(usize, 16), files.len);
     try testing.expectEqualStrings("testdata/snippets/01_mux_assign.sv", files[0].object.get("path").?.string);
-    try testing.expectEqual(@as(i64, 60), root.get("summary").?.object.get("score").?.integer);
+    try testing.expectEqual(@as(i64, 69), root.get("summary").?.object.get("score").?.integer);
     try testing.expectEqual(@as(i64, 10), root.get("summary").?.object.get("max_unit").?.integer);
     // No option sets a limit here: the unit has the default one, and the module has none.
     const limits = root.get("limits").?.object;

@@ -32,25 +32,27 @@ pub fn expect_cases(cases: []const Case) !void {
     }
 }
 
-/// Like `expect_cases`, for cases whose source is the statements of one `always_comb` block.
-pub fn expect_statements(cases: []const Case) !void {
+/// Like `expect_cases`, for cases whose source goes in the place of `{s}` in `template`.
+pub fn expect_in(comptime template: []const u8, cases: []const Case) !void {
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const wrapped = try arena_state.allocator().alloc(Case, cases.len);
     for (cases, wrapped) |case, *target| {
         target.* = case;
-        target.source = try std.fmt.allocPrint(
-            arena_state.allocator(),
-            "module t;\n  always_comb begin\n{s}\n  end\nendmodule\n",
-            .{case.source},
-        );
+        target.source = try std.fmt.allocPrint(arena_state.allocator(), template, .{case.source});
     }
     try expect_cases(wrapped);
+}
+
+/// Like `expect_cases`, for cases whose source is the statements of one `always_comb` block.
+pub fn expect_statements(cases: []const Case) !void {
+    try expect_in("module t;\n  always_comb begin\n{s}\n  end\nendmodule\n", cases);
 }
 
 const Snippet = struct {
     file: []const u8,
     score: u32,
+    container: score.ContainerKind = .module,
 };
 
 /// The scores of section 7 of docs/metric.md, by hand.
@@ -70,6 +72,7 @@ const snippets = [_]Snippet{
     .{ .file = "13_reverse_case.sv", .score = 4 },
     .{ .file = "14_logic_runs.sv", .score = 8 },
     .{ .file = "15_task_loop.sv", .score = 3 },
+    .{ .file = "16_class_constraint.sv", .score = 9, .container = .class },
 };
 
 const Fixture = struct {
@@ -113,7 +116,7 @@ test "the snippets of docs/metric.md score what the document says" {
         errdefer std.debug.print("snippet: {s}\n", .{snippet.file});
         try testing.expectEqual(@as(usize, 0), result.unparsed.len);
         try testing.expectEqual(@as(usize, 1), result.containers.len);
-        try testing.expectEqual(score.ContainerKind.module, result.containers[0].kind);
+        try testing.expectEqual(snippet.container, result.containers[0].kind);
         try testing.expectEqual(snippet.score, result.score);
         try testing.expectEqual(snippet.score, result.containers[0].score);
     }
@@ -126,6 +129,15 @@ test "example 7: the score is in the next-state block, and the register is free"
     try testing.expectEqual(@as(?u32, 9), unit_score(result, .always_comb));
     try testing.expectEqual(@as(?u32, 0), unit_score(result, .always_ff));
     try testing.expectEqual(@as(u32, 9), result.containers[0].max_unit);
+}
+
+test "example 16: the constraint and the task are the two units of the class" {
+    var fixture: Fixture = try .init();
+    defer fixture.deinit();
+    const result = try fixture.snippet("16_class_constraint.sv");
+    try testing.expectEqual(@as(usize, 2), result.containers[0].units.len);
+    try testing.expectEqual(@as(?u32, 5), unit_score(result, .constraint));
+    try testing.expectEqual(@as(?u32, 4), unit_score(result, .task));
 }
 
 test "example 11: the generate depth carries into the block" {
@@ -396,95 +408,12 @@ test "regions with no score that touch are one region" {
     try testing.expectEqual(@as(u32, 1), result.score);
 }
 
-test "assertions, properties and constraints are not scored (section 4.7)" {
-    try expect_cases(&.{
-        .{ .name = "concurrent assertion", .score = 0, .source =
-        \\module checks(input logic clk, a, b);
-        \\  property p_follow;
-        \\    @(posedge clk) a |-> (b || !a);
-        \\  endproperty
-        \\  assert property (p_follow);
-        \\endmodule
-        \\
-        },
-        .{ .name = "immediate assertion", .score = 0, .source =
-        \\module checks(input logic a, b);
-        \\  always_comb begin
-        \\    assert (a || b) else $error("neither");
-        \\  end
-        \\endmodule
-        \\
-        },
-        .{ .name = "constraint", .score = 0, .source =
-        \\class packet;
-        \\  rand int length;
-        \\  rand bit short;
-        \\  constraint c_length { if (short) length < 8; else length < 64; }
-        \\endclass
-        \\
-        },
-    });
-}
-
-test "specify, clocking, primitive and randsequence are not scored (section 4.7)" {
-    try expect_cases(&.{
-        .{ .name = "specify block", .score = 0, .source =
-        \\module timed(input logic a, b, en, clk, output logic y);
-        \\  assign y = a & b;
-        \\  specify
-        \\    specparam t_rise = (a && b) ? 2 : 3;
-        \\    if (en) (a => y) = t_rise;
-        \\    ifnone (b => y) = 1;
-        \\    $setup(a, posedge clk &&& (en && b), 1);
-        \\  endspecify
-        \\endmodule
-        \\
-        },
-        .{ .name = "clocking block", .score = 0, .source =
-        \\module sampled(input logic clk, a, b, output logic y);
-        \\  clocking cb @(posedge clk);
-        \\    default input #1 output #2;
-        \\    input ok = a && b || y;
-        \\    output y;
-        \\  endclocking
-        \\endmodule
-        \\
-        },
-        // A `?` in the table stands for any value. It is not the `? :` operator.
-        .{ .name = "primitive table", .score = 0, .source =
-        \\primitive mux2(output y, input a, b, s);
-        \\  table
-        \\    0 ? 0 : 0;
-        \\    1 ? 0 : 1;
-        \\    ? 0 1 : 0;
-        \\    ? 1 1 : 1;
-        \\  endtable
-        \\endprimitive
-        \\
-        },
-        .{ .name = "randsequence, with the statements inside it", .score = 0, .source =
-        \\module gen(input logic mode);
-        \\  int count;
-        \\  initial begin
-        \\    randsequence (main)
-        \\      main : first second;
-        \\      first : if (mode) add else sub;
-        \\      second : repeat (3) add;
-        \\      add : { count = count + 1; };
-        \\      sub : { if (count > 0 && mode) count = count - 1; };
-        \\    endsequence
-        \\  end
-        \\endmodule
-        \\
-        },
-    });
-}
-
 test {
     _ = @import("score_branches_test.zig");
     _ = @import("score_expressions_test.zig");
     _ = @import("score_reset_test.zig");
     _ = @import("score_generate_test.zig");
+    _ = @import("score_verification_test.zig");
     _ = @import("score_directives_test.zig");
     _ = @import("score_inputs_test.zig");
     _ = @import("score_limits_test.zig");

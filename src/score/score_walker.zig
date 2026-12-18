@@ -13,6 +13,8 @@ const branches = @import("score_branches.zig");
 const expressions = @import("score_expressions.zig");
 const generate = @import("score_generate.zig");
 const directives = @import("score_directives.zig");
+const verification = @import("score_verification.zig");
+const constraints = @import("score_constraints.zig");
 const result = @import("score_result.zig");
 
 const assert = std.debug.assert;
@@ -72,6 +74,8 @@ pub const Walker = struct {
     file_container: ?u32 = null,
     unit: ?UnitReference = null,
     in_continuous_assign: bool = false,
+    /// Whether the walk is in the block of a constraint, where `a -> b` is an `if` (V9).
+    in_constraint: bool = false,
 
     /// How many `` `ifdef `` are open at the node that the walk reads.
     directive_depth: u32 = 0,
@@ -101,6 +105,7 @@ pub const Walker = struct {
         assert(self.open_containers.items.len == 0);
         assert(self.unit == null);
         assert(!self.in_continuous_assign);
+        assert(!self.in_constraint);
         return result.finish(self, path);
     }
 
@@ -364,6 +369,14 @@ pub const Walker = struct {
             .disable_statement => try self.flat(line_of(node), "disable"),
             .tf_call => try branches.call(self, node, nesting),
 
+            .assertion => try verification.assertion(self, nesting),
+            .randcase => try verification.randcase(self, nesting),
+            .rs_production => try verification.production(self, node, nesting),
+            .rs_branch => try verification.production_branch(self, nesting),
+            .constraint => try constraints.declaration(self, node, nesting),
+            .constraint_block => try constraints.block(self, nesting),
+            .constraint_expression => try constraints.expression(self, node, nesting),
+
             .if_generate => try generate.if_generate(self, node, nesting),
             .loop_generate => try generate.loop_generate(self, nesting),
             .case_generate => try generate.case_generate(self, nesting),
@@ -381,6 +394,9 @@ pub const Walker = struct {
             .seq_block,
             .case_keyword,
             .case_item,
+            .action_block,
+            .constraint_set,
+            .randcase_item,
             .generate_block,
             .conditional_generate,
             .case_generate_item,

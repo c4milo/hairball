@@ -109,3 +109,15 @@ testdata/snippets/15_task_loop.sv  score 3
       line 10  +1  repeat
       line 12  +2  if  (nesting 1)
 
+testdata/snippets/16_class_constraint.sv  score 9
+  class packet  line 3  score 9
+    constraint c_length  line 8  score 5
+      line 9  +1  if
+      line 12  +1  ->
+      line 13  +1  foreach
+      line 14  +2  if  (nesting 1)
+    task send  line 20  score 4
+      line 21  +1  randcase
+      line 24  +2  if  (nesting 1)
+      line 28  +1  if
+
