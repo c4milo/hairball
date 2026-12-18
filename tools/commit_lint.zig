@@ -10,7 +10,8 @@ const pepegrillo = @import("pepegrillo");
 
 /// The scopes a subject may name: each module of build.zig, then the other parts of the tree.
 pub const module_scopes = [_][]const u8{
-    "prefilter", "score", "report", "cli", "metric", "tools", "build", "hooks", "testdata",
+    "prefilter", "score", "baseline", "report", "cli", "metric", "tools", "build", "hooks",
+    "testdata",
 };
 
 /// First words that describe the commit when they must command it.

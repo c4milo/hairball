@@ -91,6 +91,7 @@ const License = struct { name: []const u8, file: std.Build.LazyPath };
 const Graph = struct {
     prefilter: *std.Build.Module,
     score: *std.Build.Module,
+    baseline: *std.Build.Module,
     report: *std.Build.Module,
     cli: *std.Build.Module,
     program: *std.Build.Module,
@@ -98,10 +99,11 @@ const Graph = struct {
     const Entry = struct { name: []const u8, module: *std.Build.Module };
 
     /// The modules that have tests.
-    fn tested(graph: *const Graph) [4]Entry {
+    fn tested(graph: *const Graph) [5]Entry {
         return .{
             .{ .name = "prefilter", .module = graph.prefilter },
             .{ .name = "score", .module = graph.score },
+            .{ .name = "baseline", .module = graph.baseline },
             .{ .name = "report", .module = graph.report },
             .{ .name = "cli", .module = graph.cli },
         };
@@ -204,11 +206,21 @@ fn add_modules(
     });
     score.linkLibrary(add_grammar(b, target));
 
+    const baseline = b.createModule(.{
+        .root_source_file = b.path("src/baseline/baseline.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "score", .module = score }},
+    });
+
     const report = b.createModule(.{
         .root_source_file = b.path("src/report/report.zig"),
         .target = target,
         .optimize = optimize,
-        .imports = &.{.{ .name = "score", .module = score }},
+        .imports = &.{
+            .{ .name = "score", .module = score },
+            .{ .name = "baseline", .module = baseline },
+        },
     });
 
     const cli = b.createModule(.{
@@ -217,6 +229,7 @@ fn add_modules(
         .optimize = optimize,
         .imports = &.{
             .{ .name = "score", .module = score },
+            .{ .name = "baseline", .module = baseline },
             .{ .name = "report", .module = report },
             .{ .name = "stdx", .module = stdx },
             .{ .name = "build_options", .module = options.createModule() },
@@ -233,7 +246,14 @@ fn add_modules(
         },
     });
 
-    return .{ .prefilter = prefilter, .score = score, .report = report, .cli = cli, .program = program };
+    return .{
+        .prefilter = prefilter,
+        .score = score,
+        .baseline = baseline,
+        .report = report,
+        .cli = cli,
+        .program = program,
+    };
 }
 
 /// The SystemVerilog grammar of tree-sitter: one generated C file of tables, about 65 MB. It
