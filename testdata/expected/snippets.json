@@ -13,8 +13,12 @@
     "max_unit": 10,
     "unparsed_files": 0,
     "units_over_limit": 2,
-    "containers_over_limit": 0
+    "containers_over_limit": 0,
+    "units_in_baseline": 0,
+    "containers_in_baseline": 0,
+    "baseline_stale": 0
   },
+  "baseline": null,
   "files": [
     {
       "path": "testdata/snippets/01_mux_assign.sv",
@@ -28,6 +32,7 @@
           "score": 1,
           "max_unit": 1,
           "over_limit": false,
+          "in_baseline": false,
           "units": [
             {
               "kind": "assign",
@@ -35,6 +40,7 @@
               "line": 8,
               "score": 1,
               "over_limit": false,
+              "in_baseline": false,
               "increments": [
                 {
                   "line": 8,
@@ -60,6 +66,7 @@
           "score": 3,
           "max_unit": 3,
           "over_limit": false,
+          "in_baseline": false,
           "units": [
             {
               "kind": "assign",
@@ -67,6 +74,7 @@
               "line": 12,
               "score": 3,
               "over_limit": false,
+              "in_baseline": false,
               "increments": [
                 {
                   "line": 12,
@@ -104,6 +112,7 @@
           "score": 3,
           "max_unit": 3,
           "over_limit": false,
+          "in_baseline": false,
           "units": [
             {
               "kind": "assign",
@@ -111,6 +120,7 @@
               "line": 9,
               "score": 3,
               "over_limit": false,
+              "in_baseline": false,
               "increments": [
                 {
                   "line": 9,
@@ -142,6 +152,7 @@
           "score": 2,
           "max_unit": 2,
           "over_limit": false,
+          "in_baseline": false,
           "units": [
             {
               "kind": "always_ff",
@@ -149,6 +160,7 @@
               "line": 10,
               "score": 2,
               "over_limit": false,
+              "in_baseline": false,
               "increments": [
                 {
                   "line": 11,
@@ -186,6 +198,7 @@
           "score": 2,
           "max_unit": 2,
           "over_limit": false,
+          "in_baseline": false,
           "units": [
             {
               "kind": "always_ff",
@@ -193,6 +206,7 @@
               "line": 9,
               "score": 2,
               "over_limit": false,
+              "in_baseline": false,
               "increments": [
                 {
                   "line": 10,
@@ -230,6 +244,7 @@
           "score": 1,
           "max_unit": 1,
           "over_limit": false,
+          "in_baseline": false,
           "units": [
             {
               "kind": "always_comb",
@@ -237,6 +252,7 @@
               "line": 8,
               "score": 1,
               "over_limit": false,
+              "in_baseline": false,
               "increments": [
                 {
                   "line": 9,
@@ -262,6 +278,7 @@
           "score": 9,
           "max_unit": 9,
           "over_limit": false,
+          "in_baseline": false,
           "units": [
             {
               "kind": "always_comb",
@@ -269,6 +286,7 @@
               "line": 14,
               "score": 9,
               "over_limit": true,
+              "in_baseline": false,
               "increments": [
                 {
                   "line": 16,
@@ -314,6 +332,7 @@
               "line": 35,
               "score": 0,
               "over_limit": false,
+              "in_baseline": false,
               "increments": [
                 {
                   "line": 36,
@@ -329,6 +348,7 @@
               "line": 42,
               "score": 0,
               "over_limit": false,
+              "in_baseline": false,
               "increments": []
             }
           ]
@@ -347,6 +367,7 @@
           "score": 10,
           "max_unit": 10,
           "over_limit": false,
+          "in_baseline": false,
           "units": [
             {
               "kind": "always_ff",
@@ -354,6 +375,7 @@
               "line": 13,
               "score": 10,
               "over_limit": true,
+              "in_baseline": false,
               "increments": [
                 {
                   "line": 14,
@@ -397,6 +419,7 @@
           "score": 2,
           "max_unit": 1,
           "over_limit": false,
+          "in_baseline": false,
           "units": [
             {
               "kind": "assign",
@@ -404,6 +427,7 @@
               "line": 14,
               "score": 1,
               "over_limit": false,
+              "in_baseline": false,
               "increments": [
                 {
                   "line": 14,
@@ -419,6 +443,7 @@
               "line": 16,
               "score": 1,
               "over_limit": false,
+              "in_baseline": false,
               "increments": [
                 {
                   "line": 17,
@@ -444,6 +469,7 @@
           "score": 4,
           "max_unit": 4,
           "over_limit": false,
+          "in_baseline": false,
           "units": [
             {
               "kind": "always_comb",
@@ -451,6 +477,7 @@
               "line": 10,
               "score": 4,
               "over_limit": false,
+              "in_baseline": false,
               "increments": [
                 {
                   "line": 13,
@@ -488,6 +515,7 @@
           "score": 4,
           "max_unit": 2,
           "over_limit": false,
+          "in_baseline": false,
           "units": [
             {
               "kind": "scope",
@@ -495,6 +523,7 @@
               "line": 2,
               "score": 2,
               "over_limit": false,
+              "in_baseline": false,
               "increments": [
                 {
                   "line": 10,
@@ -516,6 +545,7 @@
               "line": 11,
               "score": 2,
               "over_limit": false,
+              "in_baseline": false,
               "increments": [
                 {
                   "line": 12,
@@ -531,6 +561,7 @@
               "line": 16,
               "score": 0,
               "over_limit": false,
+              "in_baseline": false,
               "increments": []
             }
           ]
@@ -549,6 +580,7 @@
           "score": 4,
           "max_unit": 2,
           "over_limit": false,
+          "in_baseline": false,
           "units": [
             {
               "kind": "scope",
@@ -556,6 +588,7 @@
               "line": 2,
               "score": 2,
               "over_limit": false,
+              "in_baseline": false,
               "increments": [
                 {
                   "line": 7,
@@ -577,6 +610,7 @@
               "line": 8,
               "score": 0,
               "over_limit": false,
+              "in_baseline": false,
               "increments": []
             },
             {
@@ -585,6 +619,7 @@
               "line": 11,
               "score": 2,
               "over_limit": false,
+              "in_baseline": false,
               "increments": [
                 {
                   "line": 12,
@@ -600,6 +635,7 @@
               "line": 15,
               "score": 0,
               "over_limit": false,
+              "in_baseline": false,
               "increments": []
             }
           ]
@@ -618,6 +654,7 @@
           "score": 4,
           "max_unit": 4,
           "over_limit": false,
+          "in_baseline": false,
           "units": [
             {
               "kind": "always_comb",
@@ -625,6 +662,7 @@
               "line": 12,
               "score": 4,
               "over_limit": false,
+              "in_baseline": false,
               "increments": [
                 {
                   "line": 13,
@@ -668,6 +706,7 @@
           "score": 8,
           "max_unit": 8,
           "over_limit": false,
+          "in_baseline": false,
           "units": [
             {
               "kind": "always_comb",
@@ -675,6 +714,7 @@
               "line": 11,
               "score": 8,
               "over_limit": false,
+              "in_baseline": false,
               "increments": [
                 {
                   "line": 15,
@@ -742,6 +782,7 @@
           "score": 3,
           "max_unit": 3,
           "over_limit": false,
+          "in_baseline": false,
           "units": [
             {
               "kind": "task",
@@ -749,6 +790,7 @@
               "line": 8,
               "score": 3,
               "over_limit": false,
+              "in_baseline": false,
               "increments": [
                 {
                   "line": 10,

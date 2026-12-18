@@ -4,9 +4,11 @@
 //! holds what the three share: the options, the totals and the labels.
 const std = @import("std");
 const score = @import("score");
+const baseline = @import("baseline");
 
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
+const Writer = std.Io.Writer;
 
 pub const write_table = @import("report_table.zig").write;
 pub const write_explain = @import("report_explain.zig").write;
@@ -23,6 +25,10 @@ pub const Options = struct {
     unit_limit: ?u32 = null,
     /// The highest score that a container may have. Null sets no limit.
     container_limit: ?u32 = null,
+    /// How the scores compare with a baseline. Null when the run has none. A score over its
+    /// limit is no finding when the baseline has a line for it with that score or a higher
+    /// one.
+    baseline: ?*const baseline.Comparison = null,
 };
 
 /// The totals of one run.
@@ -36,12 +42,45 @@ pub const Summary = struct {
     unparsed_files: u32 = 0,
     units_over_limit: u32 = 0,
     containers_over_limit: u32 = 0,
+    /// Of the units over the limit, those that the baseline covers.
+    units_in_baseline: u32 = 0,
+    /// Of the containers over the limit, those that the baseline covers.
+    containers_in_baseline: u32 = 0,
+    /// Lines of the baseline that do not hold as they are.
+    baseline_stale: u32 = 0,
+
+    /// What gives a run the exit status 1: each score over a limit that the baseline does
+    /// not cover, and each line of the baseline that does not hold.
+    pub fn findings(summary: *const Summary) u32 {
+        assert(summary.units_in_baseline <= summary.units_over_limit);
+        assert(summary.containers_in_baseline <= summary.containers_over_limit);
+        const units = summary.units_over_limit - summary.units_in_baseline;
+        const containers = summary.containers_over_limit - summary.containers_in_baseline;
+        return units +| containers +| summary.baseline_stale;
+    }
 };
 
 /// Whether `value` is over `limit`. A value equal to the limit passes.
-pub fn is_over(value: u32, limit: ?u32) bool {
-    const max = limit orelse return false;
-    return value > max;
+pub const is_over = baseline.is_over;
+
+/// The score that the baseline of `options` has for `unit`. Null with no baseline, and for a
+/// unit that it has no line for.
+pub fn unit_allowance(unit: *const score.Unit, options: Options) ?u32 {
+    const comparison = options.baseline orelse return null;
+    return comparison.unit_allowance(unit);
+}
+
+/// The total that the baseline of `options` has for `container`.
+pub fn container_allowance(container: *const score.Container, options: Options) ?u32 {
+    const comparison = options.baseline orelse return null;
+    return comparison.container_allowance(container);
+}
+
+/// Whether the baseline covers a score that is over its limit: it has that score or a
+/// higher one for it.
+pub fn is_covered(value: u32, allowance: ?u32) bool {
+    const allowed = allowance orelse return false;
+    return value <= allowed;
 }
 
 pub fn summarize(files: []const score.FileScore, options: Options) Summary {
@@ -52,6 +91,7 @@ pub fn summarize(files: []const score.FileScore, options: Options) Summary {
         summary.unparsed_files += @intFromBool(file.unparsed.len != 0);
         for (file.containers) |*container| add_container(&summary, container, options);
     }
+    if (options.baseline) |comparison| summary.baseline_stale = @intCast(comparison.stale.len);
     assert(summary.files == files.len);
     assert(summary.units_over_limit <= summary.units);
     assert(summary.containers_over_limit <= summary.containers);
@@ -62,17 +102,29 @@ fn add_container(summary: *Summary, container: *const score.Container, options: 
     summary.containers += 1;
     summary.units += @intCast(container.units.len);
     summary.max_unit = @max(summary.max_unit, container.max_unit);
-    summary.containers_over_limit += @intFromBool(is_over(container.score, options.container_limit));
+    if (is_over(container.score, options.container_limit)) {
+        summary.containers_over_limit += 1;
+        const covered = is_covered(container.score, container_allowance(container, options));
+        summary.containers_in_baseline += @intFromBool(covered);
+    }
     for (container.units) |*unit| {
-        summary.units_over_limit += @intFromBool(is_over(unit.score, options.unit_limit));
+        if (!is_over(unit.score, options.unit_limit)) continue;
+        summary.units_over_limit += 1;
+        summary.units_in_baseline += @intFromBool(is_covered(unit.score, unit_allowance(unit, options)));
     }
 }
 
 /// How a report names `unit`: `always_ff p_main`, `task wait_for_ack`, `assign y`, or
 /// `module scope` for what the container holds outside its other units.
 pub fn unit_label(arena: Allocator, unit: *const score.Unit, container: *const score.Container) Allocator.Error![]const u8 {
-    const kind = if (unit.kind == .scope) @tagName(container.kind) else @tagName(unit.kind);
-    const name = if (unit.kind == .scope) "scope" else unit.name;
+    if (unit.kind == .scope) return kind_and_name(arena, @tagName(container.kind), scope_name);
+    return kind_and_name(arena, @tagName(unit.kind), unit.name);
+}
+
+/// What a report calls the scope unit of a container, after the kind of the container.
+const scope_name = "scope";
+
+fn kind_and_name(arena: Allocator, kind: []const u8, name: []const u8) Allocator.Error![]const u8 {
     if (name.len == 0) return kind;
     return std.fmt.allocPrint(arena, "{s} {s}", .{ kind, name });
 }
@@ -80,8 +132,39 @@ pub fn unit_label(arena: Allocator, unit: *const score.Unit, container: *const s
 /// How a report names `container`: `module fsm_next_state`, or `file` for what is outside
 /// each other container.
 pub fn container_label(arena: Allocator, container: *const score.Container) Allocator.Error![]const u8 {
-    if (container.name.len == 0) return @tagName(container.kind);
-    return std.fmt.allocPrint(arena, "{s} {s}", .{ @tagName(container.kind), container.name });
+    return kind_and_name(arena, @tagName(container.kind), container.name);
+}
+
+/// How a report names what a line of a baseline stands for: `always_ff in module uart_rx`
+/// for a unit, and `module uart_rx` for the total of a container.
+pub fn entry_label(arena: Allocator, entry: *const baseline.Entry) Allocator.Error![]const u8 {
+    const container = try kind_and_name(arena, @tagName(entry.container_kind), entry.container_name);
+    const kind = entry.unit_kind orelse return container;
+    const unit = if (kind == .scope)
+        try kind_and_name(arena, @tagName(entry.container_kind), scope_name)
+    else
+        try kind_and_name(arena, @tagName(kind), entry.unit_name);
+    return std.fmt.allocPrint(arena, "{s} in {s}", .{ unit, container });
+}
+
+/// One line for each line of the baseline that does not hold as it is, in the form that a
+/// compiler prints an error in. A unit that got better and is still over the limit is named
+/// at its place in the source. A line that nothing over the limit is left for is named at
+/// its place in the baseline file.
+pub fn write_stale(writer: *Writer, arena: Allocator, options: Options) Error!void {
+    const comparison = options.baseline orelse return;
+    for (comparison.stale) |*stale| {
+        const label = try entry_label(arena, &stale.entry);
+        if (stale.now) |*now| {
+            try writer.print("{s}:{d}: error: [baseline] {s} scored {d}, and the baseline records {d}\n", .{
+                now.source_path, now.line, label, now.entry.score, stale.entry.score,
+            });
+        } else {
+            try writer.print("{s}:{d}: error: [baseline] {s} of {s} is recorded at {d} and is no longer over the limit\n", .{
+                comparison.file, stale.entry.line, label, stale.entry.path, stale.entry.score,
+            });
+        }
+    }
 }
 
 test {

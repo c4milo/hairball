@@ -2,7 +2,9 @@
 
 //! The report of `--explain`: each file, each container, each unit and each increment, in the
 //! order of the file. It shows where each point of a score comes from, and marks each score
-//! that is over its limit, so that an exit status of 1 has its reason on the page.
+//! that is over its limit, so that an exit status of 1 has its reason on the page. With a
+//! baseline, the mark says what the baseline has for the score, and the lines of the baseline
+//! that do not hold come last.
 const std = @import("std");
 const score = @import("score");
 const report = @import("report.zig");
@@ -12,6 +14,7 @@ const Writer = std.Io.Writer;
 
 pub fn write(writer: *Writer, arena: Allocator, files: []const score.FileScore, options: report.Options) report.Error!void {
     for (files) |*file| try write_file(writer, arena, file, options);
+    try report.write_stale(writer, arena, options);
 }
 
 fn write_file(writer: *Writer, arena: Allocator, file: *const score.FileScore, options: report.Options) report.Error!void {
@@ -24,7 +27,8 @@ fn write_file(writer: *Writer, arena: Allocator, file: *const score.FileScore, o
         try writer.print("  {s}  line {d}  score {d}", .{
             try report.container_label(arena, container), container.line, container.score,
         });
-        try write_limit_mark(writer, container.score, options.container_limit);
+        const allowance = report.container_allowance(container, options);
+        try write_limit_mark(writer, container.score, options.container_limit, allowance, options);
         for (container.units) |*unit| try write_unit(writer, arena, unit, container, options);
     }
     try writer.writeByte('\n');
@@ -41,14 +45,19 @@ fn write_unit(
     try writer.print("    {s}  line {d}  score {d}", .{
         try report.unit_label(arena, unit, container), unit.line, unit.score,
     });
-    try write_limit_mark(writer, unit.score, options.unit_limit);
+    try write_limit_mark(writer, unit.score, options.unit_limit, report.unit_allowance(unit, options), options);
     for (unit.increments) |increment| try write_increment(writer, increment);
 }
 
-/// Ends the line of a score, with a mark when the score is over `limit`.
-fn write_limit_mark(writer: *Writer, value: u32, limit: ?u32) Writer.Error!void {
-    if (report.is_over(value, limit)) try writer.print("  (over the limit of {d})", .{limit.?});
-    try writer.writeByte('\n');
+/// Ends the line of a score, with a mark when the score is over `limit`. With a baseline,
+/// the mark says whether the baseline has that score for it, another score, or no line.
+fn write_limit_mark(writer: *Writer, value: u32, limit: ?u32, allowance: ?u32, options: report.Options) Writer.Error!void {
+    if (!report.is_over(value, limit)) return writer.writeByte('\n');
+    try writer.print("  (over the limit of {d}", .{limit.?});
+    if (options.baseline == null) return writer.writeAll(")\n");
+    const allowed = allowance orelse return writer.writeAll(", not in the baseline)\n");
+    if (allowed == value) return writer.writeAll(", in the baseline)\n");
+    try writer.print(", the baseline records {d})\n", .{allowed});
 }
 
 fn write_increment(writer: *Writer, increment: score.Increment) Writer.Error!void {

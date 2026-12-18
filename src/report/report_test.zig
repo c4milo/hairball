@@ -3,6 +3,7 @@
 //! Tests of the reports over scores written by hand, so that they do not need the parser.
 const std = @import("std");
 const score = @import("score");
+const baseline = @import("baseline");
 const report = @import("report.zig");
 
 const testing = std.testing;
@@ -182,4 +183,88 @@ test "the JSON report parses and holds the limits" {
     const unit = container.get("units").?.array.items[0].object;
     try testing.expect(unit.get("over_limit").?.bool);
     try testing.expectEqual(@as(i64, 3), unit.get("score").?.integer);
+}
+
+/// A line of a baseline for a unit of the decoder.
+fn decoder_entry(kind: score.UnitKind, name: []const u8, value: u32, line: u32) baseline.Entry {
+    return .{
+        .path = "decoder.sv",
+        .container_kind = .module,
+        .container_name = "decoder",
+        .unit_kind = kind,
+        .unit_name = name,
+        .score = value,
+        .line = line,
+    };
+}
+
+test "a baseline covers a score over the limit, and each stale line is a finding" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    // With a limit of 0, p_decode (3) and the scope (1) are over it. The baseline has
+    // p_decode as it is, the scope at 2, and a task that is gone.
+    const items = try baseline.current(arena, &files, &.{"decoder.sv"}, .{ .unit = 0 });
+    var comparison = try baseline.compare(arena, &.{
+        decoder_entry(.always_comb, "p_decode", 3, 5),
+        decoder_entry(.scope, "", 2, 6),
+        decoder_entry(.task, "send", 4, 7),
+    }, items);
+    comparison.file = "base.txt";
+    const options: report.Options = .{ .unit_limit = 0, .baseline = &comparison };
+
+    const summary = report.summarize(&files, options);
+    try testing.expectEqual(@as(u32, 2), summary.units_over_limit);
+    try testing.expectEqual(@as(u32, 2), summary.units_in_baseline);
+    try testing.expectEqual(@as(u32, 2), summary.baseline_stale);
+    try testing.expectEqual(@as(u32, 2), summary.findings());
+    // Without the baseline, the two units are the findings.
+    try testing.expectEqual(@as(u32, 2), report.summarize(&files, .{ .unit_limit = 0 }).findings());
+
+    var output: std.Io.Writer.Allocating = .init(arena);
+    try report.write_table(&output.writer, arena, &files, options);
+    const table = output.written();
+    try testing.expect(std.mem.indexOf(u8, table, "[unit-score]") == null);
+    try testing.expect(std.mem.endsWith(u8, table,
+        \\rtl/decoder.sv:1: error: [baseline] module scope in module decoder scored 1, and the baseline records 2
+        \\base.txt:7: error: [baseline] task send in module decoder of decoder.sv is recorded at 4 and is no longer over the limit
+        \\
+        \\1 files, 1 containers, 3 units, score 4, highest unit 3
+        \\2 units over the limit of 0, 2 of them in the baseline
+        \\2 lines of the baseline are out of date; --write-baseline writes it again
+        \\
+    ));
+}
+
+test "a score that the baseline has lower, or has no line for, is a finding" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const items = try baseline.current(arena, &files, &.{"decoder.sv"}, .{ .unit = 0 });
+    const comparison = try baseline.compare(arena, &.{decoder_entry(.always_comb, "p_decode", 2, 5)}, items);
+    const options: report.Options = .{ .unit_limit = 0, .baseline = &comparison };
+    try testing.expectEqual(@as(u32, 2), report.summarize(&files, options).findings());
+    try testing.expectEqual(@as(u32, 0), report.summarize(&files, options).units_in_baseline);
+
+    var output: std.Io.Writer.Allocating = .init(arena);
+    try report.write_table(&output.writer, arena, &files, options);
+    const table = output.written();
+    try testing.expect(std.mem.indexOf(u8, table, "always_comb p_decode in module decoder scored 3 (max 0, the baseline records 2)\n") != null);
+    try testing.expect(std.mem.indexOf(u8, table, "module scope in module decoder scored 1 (max 0, not in the baseline)\n") != null);
+    try testing.expect(std.mem.indexOf(u8, table, "2 units over the limit of 0, 0 of them in the baseline\n") != null);
+}
+
+test "the label of a baseline line names the unit and its container" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    try testing.expectEqualStrings("always_comb p_decode in module decoder", try report.entry_label(arena, &decoder_entry(.always_comb, "p_decode", 3, 0)));
+    try testing.expectEqualStrings("always_ff in module decoder", try report.entry_label(arena, &decoder_entry(.always_ff, "", 3, 0)));
+    try testing.expectEqualStrings("module scope in module decoder", try report.entry_label(arena, &decoder_entry(.scope, "", 3, 0)));
+    var total = decoder_entry(.scope, "", 9, 0);
+    total.unit_kind = null;
+    try testing.expectEqualStrings("module decoder", try report.entry_label(arena, &total));
+    total.container_kind = .file;
+    total.container_name = "";
+    try testing.expectEqualStrings("file", try report.entry_label(arena, &total));
 }
