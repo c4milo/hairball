@@ -194,6 +194,7 @@ A **unit** is the smallest piece of code with a score of its own. The intro of t
 | `initial`, `final` block | the keyword |
 | `function`, `task` | `function clamp`, `task wait_for_ack` |
 | `assign x = ...;` and `wire x = ...;` | `assign x` |
+| `constraint` block of a class | `constraint c_length` |
 | Everything else in a module that can score: `generate` constructs, `` `ifdef ``, expressions in the port lists of instances | `module scope` |
 
 A **container** is what holds units: a `module`, `interface`, `program`, `package`, `class` or `checker`. Code outside all of them is listed under a container named `file`.
@@ -237,7 +238,12 @@ end
 
 This unit scores 10. The same logic written as `if (valid && !busy && addr_hit && write)` scores 2.
 
-The method is Sonar's Cognitive Complexity[^paper], adapted to hardware code. A few rules differ because hardware code differs from software. For example, the reset `if` / `else` that wraps almost every clocked block is free, and a `generate` or an `` `ifdef `` counts as a branch. [docs/metric.md](docs/metric.md) has every rule, the reason for it, and 15 worked examples.
+The method is Sonar's Cognitive Complexity[^paper], adapted to hardware code. A few rules differ because hardware code differs from software. For example, the reset `if` / `else` that wraps almost every clocked block is free, and a `generate` or an `` `ifdef `` counts as a branch. [docs/metric.md](docs/metric.md) has every rule, the reason for it, and 16 worked examples.
+
+Testbench code is scored by the same rules. A constraint of a class is scored like the statements it reads as, and a `randcase` costs what a `case` costs.
+
+> [!NOTE]
+> The rules for constraints, for `randcase` and for the statements of an assertion are in the code on `main`. Release 0.2.0 scores a constraint 0 and does not charge a `randcase`.
 
 ### What counts as a high score
 
@@ -576,8 +582,8 @@ A low score says that a unit has few branches to hold in mind. It says nothing a
 - **Timing.** Clock domain crossings and pipeline depth are invisible to it.
 - **Bit widths and types.** hairball reads syntax and does not compile the design. So it cannot tell a one-bit flag from a 32-bit mask, and `&` and `|` count only where a condition is expected.
 - **Which configuration you build.** Every branch of an `` `ifdef `` and of a `generate` is scored, even branches that are never built together.
-- **Macros.** A macro call is free. Its body and its arguments are not scored.
-- **Assertions, properties, covergroups, constraints and `randsequence`.** They score 0 in this version.
+- **Macros.** A macro call is free. Its body and its arguments are not scored. An assertion or a constraint that is written as a macro call scores 0.
+- **What an assertion checks, properties, sequences and covergroups.** They score 0. The statements that an assertion holds are scored like any other statement.
 - **`specify` blocks, `clocking` blocks and `primitive` tables.** They score 0. They are tables and lists, with no flow to follow.
 - **Names, comments and layout.** Bad names make any score look better than the code reads.
 - **Size.** A long block with no branches scores low.
@@ -628,7 +634,7 @@ npx hyperframes@0.9.52 render docs/demo --format gif --fps 15 -o docs/demo/hairb
 | `src/baseline/` | the baseline file, and the comparison of its lines with the scores of a run |
 | `src/report/` | the table, the `--explain` list and the JSON |
 | `src/cli/` | the arguments, the search for files and the exit status |
-| `testdata/snippets/` | the 15 examples of `docs/metric.md`, written for this project |
+| `testdata/snippets/` | the 16 examples of `docs/metric.md`, written for this project |
 | `testdata/limits/` | a file with one unit at the default limit and one unit over it |
 | `testdata/baseline/` | a small design and two baselines for it: one that is up to date and one that is older |
 | `testdata/expected/` | the stored expected results |

@@ -1,6 +1,6 @@
 # Cognitive complexity for Verilog and SystemVerilog
 
-Status: draft 5, 2026-12-15. All choices are decided (section 9), the default threshold included. The tool that computes this score is `hairball`, and section 8 holds its results on four open-source designs.
+Status: draft 6, 2026-12-18. All choices are decided (section 9), the default threshold included. The tool that computes this score is `hairball`. Section 8 holds its results on four open-source designs and on the verification code of two of them.
 
 ## 1. What the score is for
 
@@ -70,10 +70,13 @@ Software runs one statement after another. RTL describes hardware, and all of th
 | Blocking and nonblocking assignment | `=` takes effect at once, in order, like software. `<=` takes effect at the end of the time step, so all registers update together. |
 | State machine (FSM) | A register that holds the current state, plus a `case` on that state that picks the next one. |
 | Testbench | Simulation-only code that drives and checks a design. It uses `initial` blocks, tasks, delays and real loops. |
+| Assertion | A check that a rule holds while the design runs: `assert (a \|\| b);`. A `property` or a `sequence` gives such a rule a name. |
+| Constraint | A rule that limits the random values that a test may pick. It is written in a class. |
+| Covergroup | A table of the cases that the tests should reach. The simulator records which of them it has seen. |
 
 ## 4. The rules
 
-Each row says whether a construct counts, how much, and why. "Deeper" means statements inside it are scored one nesting level down. V1 to V5 mark the places where this metric leaves Sonar's rules, or where a reader might expect it to. Section 9 records the decision on each.
+Each row says whether a construct counts, how much, and why. "Deeper" means statements inside it are scored one nesting level down. V1 to V11 mark the places where this metric leaves Sonar's rules, or where a reader might expect it to. Section 9 records the decision on each.
 
 ### 4.1 Branches
 
@@ -166,13 +169,56 @@ Depth carries into units (V5). An `always` block inside a generate `if` starts a
 
 The tool scores every branch of an `` `ifdef ``. It does not pick one configuration.
 
-### 4.7 Not scored in the first version
+### 4.7 Testbench constructs
 
-Assertions (`assert`, `assume`, `cover`), properties, sequences, covergroups and constraint blocks score 0. They are separate small languages with their own kinds of difficulty. An `if` inside a property or a constraint is not counted. This is a known gap.
+SystemVerilog has constructs that only testbench code uses. Some of them hold branches that the reader has to follow, and those are scored. The others are tables or single checks, and they score 0.
 
-`randcase` is not charged either. The statements inside it are scored as usual. `randsequence` scores 0, and so do the statements inside it. This is a gap of the same kind.
+**Assertions (V8).** What an assertion checks scores 0. That covers the expression of an `assert`, `assume`, `cover` or `expect`, and the whole of a `property` or `sequence` declaration. An `&&`, a `? :` or an `if` in there is not counted. A property is written in a small language of its own, with operators such as `|->` and `##1` that describe time, and the rules of 4.1 to 4.4 do not fit it.
 
-`specify` blocks, `clocking` blocks and `primitive` tables score 0 as well. This is a decision (V7), and no change is planned.
+An assertion can also hold statements: one that runs when the check passes, and one after `else` that runs when it fails. They are scored as normal code, at the level of the assertion. The assertion adds no level.
+
+```systemverilog
+assert (length > 0 && ok) else begin   // +0  the check, with its &&
+  if (short) $error("too short");      // +1  a statement, at the level of the assert
+end
+```
+
+When the assertion stands outside any block, as an `assert property` at module level does, the points of its statements go to the module scope line (section 5).
+
+**Constraints (V9).** A constraint is scored like the statements it reads as.
+
+| In a constraint | Cost | Nesting penalty | Deeper | Why |
+|---|---|---|---|---|
+| `if` | +1 | yes | yes | As in 4.1. |
+| `else if`, `else` | +1 | no | yes | Hybrid, as in 4.1. |
+| `foreach` | +1 | yes | yes | As in 4.2. |
+| `a -> b` | +1 | yes | yes, `b` is one level deeper | It means `if (a) b`, and it costs the same. `a` is a condition in the sense of 4.3. |
+| A run of `&&` or of `\|\|`, a `? :` | as in 4.3 | | | |
+| `soft`, `dist`, `inside`, `unique`, `solve ... before`, `disable soft`, `a <-> b` | 0 | | | Each states one rule about values. Nothing is nested under it. |
+
+A `constraint` block of a class is a unit of its own (section 5). The block after `randomize() with` is scored by the same table. Its points go to the unit that holds the call, and its level is the level of the call.
+
+Outside a constraint, `->` and `<->` are operators and cost 0.
+
+**Covergroups (V10).** A `covergroup` scores 0, with all that is in it. It is a table of the cases that the tests should reach. It holds no statement, and an `iff` guard in it cannot nest.
+
+**`randcase` and `randsequence` (V11).** A `randcase` runs one of its items, picked at random by weight. It costs what a `case` costs: +1 with the nesting penalty, and each item is one level deeper. A weight is an expression at the level of the `randcase`, and `&` and `|` do not count in it.
+
+A `randsequence` is a list of named productions. Each production says which other productions run, and in which order. Each part is scored as the statement it reads as:
+
+| In a `randsequence` | Cost | Nesting penalty | Deeper |
+|---|---|---|---|
+| A production with alternatives, `first \| second` | +1 for the production | yes | yes, each alternative |
+| `if`, `repeat`, `case` between productions | +1 | yes | yes |
+| `else` | +1 | no | yes |
+| A code block, `{ ... }` | scored as normal code | | |
+| A production with one alternative, a weight such as `:= 2`, `rand join` | 0 | | |
+
+The `randsequence` keyword costs 0 and adds no level.
+
+**Behind a macro.** A macro call is free and its arguments are not scored (section 10). Many projects write their assertions and their `randomize() with` calls as macro calls, and those score 0 under every rule of this section. Section 8 has the counts for two projects.
+
+**`specify`, `clocking` and `primitive` (V7).** `specify` blocks, `clocking` blocks and `primitive` tables score 0.
 
 - A `specify` block is a table of delays and timing checks. The `if` in front of a path selects the rows that apply. It cannot nest, and no statement runs under it.
 - A `clocking` block is a list of signals, with the moments to read and to drive them.
@@ -190,6 +236,7 @@ A unit is the smallest thing that gets its own score. It plays the part that a m
 | `initial`, `final` block | the keyword and its line |
 | `function`, `task`, and the constructor of a class | `function` or `task` and its name: `task wait_for_ack` |
 | Continuous assignment: `assign x = ...;`, or a declaration with a value such as `wire x = ...;` | `assign` and the target signal: `assign x` |
+| `constraint` block of a class (4.7) | `constraint` and its name: `constraint c_length` |
 | Module scope | `module scope`: one line per module for everything else that can score, which is generate constructs, `` `ifdef `` outside a unit, and expressions in instance port lists and in declarations, such as the value of a `localparam` |
 
 A unit costs nothing by itself. A module with 30 plain registers and 30 plain assigns scores 0.
@@ -197,7 +244,7 @@ A unit costs nothing by itself. A module with 30 plain registers and 30 plain as
 Roll-up:
 
 - **Container score** = the sum of its units, module scope included. A container is a `module`, `interface`, `program`, `package`, `class` or `checker`.
-- **File score** = the sum of its containers, plus anything at file scope (for example an `` `ifdef `` around a whole module). The report shows what is at file scope as a container named `file`.
+- **File score** = the sum of its containers, plus anything at file scope (for example an `` `ifdef `` around a whole module). The report shows what is at file scope as a container named `file`. A method or a constraint whose body is written outside its class, such as `constraint packet::c_length { ... }`, is at file scope too.
 - For each container the report also shows the number of units and the highest unit score. A total of 120 spread over 40 blocks and a total of 120 in two blocks are different problems, and the two extra numbers tell them apart.
 - A threshold applies to a single unit. Its default is 15 (choice T1 in section 9), and a score equal to the threshold passes. A second, separate limit can apply to the container total. It has no default.
 
@@ -217,7 +264,7 @@ Roll-up:
 
 ## 7. Worked examples: small snippets
 
-Each example is a file in `testdata/snippets/`. All of them parse in Verible and compile in Icarus Verilog. Scores use the recommended rules. "Strict Sonar" is what the paper's rules give with none of V1 to V5.
+Each example is a file in `testdata/snippets/`. Examples 1 to 15 parse in Verible and compile in Icarus Verilog. Example 16 holds a constraint and a `randcase`, which Icarus Verilog 13.0 does not accept. It passes the lint of Verilator 5.054. Scores use the recommended rules. "Strict Sonar" is what the paper's rules give with none of V1 to V5.
 
 ### Example 1: a mux in an `assign` (`01_mux_assign.sv`)
 
@@ -470,6 +517,44 @@ endtask
 
 `wait_for_ack`: **3**.
 
+### Example 16: a class with a constraint (`16_class_constraint.sv`)
+
+```systemverilog
+class packet;
+  rand bit       short;
+  rand bit [7:0] length;
+  rand bit [7:0] payload[];
+
+  constraint c_length {
+    if (short) {                       // +1
+      length inside {[1:8]};           // +0  inside is shorthand
+    }
+    short -> payload.size() == 0;      // +1  reads as: if (short) ...
+    foreach (payload[i]) {             // +1
+      if (i > 0) {                     // +2  (nesting = 1)
+        payload[i] != payload[i-1];
+      }
+    }
+  }
+
+  task automatic send(output bit ok);
+    randcase                           // +1
+      3: ok = 1'b1;
+      1: begin
+        if (short) ok = 1'b0;          // +2  (nesting = 1)
+      end
+    endcase
+    assert (length > 0 && ok) else begin   // +0  what the assertion checks
+      if (short) $error("a short packet was not sent");   // +1
+    end
+  endtask
+endclass
+```
+
+`constraint c_length`: 1 + 1 + 1 + 2 = **5**. `task send`: 1 + 2 + 1 = **4**. The class has these two units, so `packet` scores **9**.
+
+The `&&` in the assertion is part of what it checks, so it costs 0 (V8). The `if` after the `else` is a statement, and it sits at the level of the assertion.
+
 ### Summary
 
 | Example | Recommended | Strict Sonar | Which choice makes the difference |
@@ -489,6 +574,7 @@ endtask
 | 13 reverse case | 4 | 1 | V4 |
 | 14 logic runs | 8 | 6 | V3 |
 | 15 task | 3 | 3 | |
+| 16 class with a constraint | 9 | no rule | V9 and V11. The paper has no constraint and no `randcase` |
 
 ## 8. Worked examples: open-source designs
 
@@ -571,6 +657,34 @@ The tool does not run the preprocessor, so it sees macros and `` `ifdef `` as th
 
 Ibex and SERV parsed in full. In OpenTitan's three folders, 3 lines in 2 files did not parse.
 
+### Verification code
+
+The rules of 4.7 for the statements of an assertion, for constraints and for `randcase` (V8, V9 and V11) are newer than release 0.2.0. They change nothing in the tables above: the four designs score the same with them and without them.
+
+To see what the rules do, the verification code of Ibex and OpenTitan was scored on 2026-12-18, at the commits of the first table. It is testbench code with classes, random values and constraints. The folder `hw/ip/tlul` holds the RTL of that block as well. The Ibex part includes riscv-dv, a generator of random RISC-V programs that Ibex keeps a copy of. All of it has the Apache-2.0 license, and no file of it is part of this repository.
+
+| Design | Folders | Files | Lines | Units apart from `assign` | Total score | Units over 15 | Highest unit |
+|---|---|---|---|---|---|---|---|
+| Ibex | `dv/uvm`, `dv/formal`, `vendor/google_riscv-dv` | 213 | 36169 | 1057 | 3812 | 50 | 84 |
+| OpenTitan | `hw/dv/sv`, `hw/ip/uart/dv`, `hw/ip/spi_device/dv`, `hw/ip/prim/fpv`, `hw/ip/tlul` | 571 | 63757 | 2193 | 8139 | 99 | 270 |
+
+The highest unit is the task `process_upstream_spi_host_fifo` in `spi_device_scoreboard.sv`, line 152. It scores 270 with or without the new rules.
+
+Without the rules of V8, V9 and V11 these folders score 11307 in all. With them they score 11951. Of the 644 new points, 543 are in constraints. The rest comes from 16 `randcase` statements and from the blocks after `randomize() with`. The folders hold 73 assertions that are written out, and no statement of them holds a branch or an operator that costs a point, so V8 changes no score here.
+
+| Design | Constraint units | Score 0 | Over 5 | Over 15 | Highest |
+|---|---|---|---|---|---|
+| Ibex | 162 | 61 | 21 | 4 | 80 |
+| OpenTitan | 185 | 152 | 2 | 0 | 13 |
+
+The four constraints over 15 are in riscv-dv, and they score 80, 36, 18 and 16. The highest is `illegal_func3_c` in `riscv_illegal_instr.sv`, line 310. It lists 20 arrows under `if` and `else`: 12 of them two levels deep and 8 of them three levels deep. An arrow costs what an `if` costs, so each one costs 3 or 4. With a flat cost of 1 for an arrow, this constraint would score 32.
+
+**What macros hide.** Both projects write most of their assertions as macro calls. The eight folders hold 457 calls of macros whose name starts with `ASSERT`, `ASSUME` or `COVER`, and the RTL folders of the first table hold 835 more. The eight folders also hold 176 calls of macros such as `` `DV_CHECK_RANDOMIZE_WITH_FATAL ``, where a constraint block is an argument. The arguments of a macro call are not scored (section 10), so all of these score 0.
+
+**What did not parse.** 1571 lines in 38 files, which is 1.6% of the lines. 1189 of them are in one file of riscv-dv that builds its covergroups with macros. 105 are in a template file (`.tpl.sv`) that a script has to fill in before it is SystemVerilog.
+
+**`randsequence`.** None of the 1084 files of this section holds one, so the `randsequence` rule of 4.7 is checked with hand-written cases only.
+
 ## 9. Choices
 
 Each row is a decision for the project owner. Sections 4 to 7 assume the recommendation until a row is decided.
@@ -584,6 +698,10 @@ Each row is a decision for the project owner. Sections 4 to 7 assume the recomme
 | V5 | Does `generate` and `` `ifdef `` depth carry into the blocks inside? | (a) Yes, as Sonar does for `#if`. (b) No. They are charged at module scope only and blocks always start at level 0. | (a). It follows the paper. The price is that the same block scores more when it sits inside a `generate`. | Decided 2026-12-15: (a) |
 | V6 | Is a `? :` in a constant expression charged, such as the value of a `localparam`? | (a) Yes, like any other `? :`. (b) No, a choice between parameter values is free. | (a). The metric already charges choices that are settled when the design is built, such as a generate `if`, and it charges an `&&` in the same expression. Under (b) an 8-way chain costs 0 in a `localparam` and 7 in an `assign`. The price is that a module with many derived parameters scores more. | Decided 2026-12-16: (a). Releases 0.1.0 and 0.1.1 did not charge it |
 | V7 | Are `specify` blocks, `clocking` blocks and `primitive` tables scored? | (a) No, they score 0. (b) Yes: a path with an `if` is charged like an `if`, `ifnone` like an `else`, a `&&&` condition +1, and logical operators and `? :` as elsewhere. (c) Only logical operators and `? :` in them. | (a). A `specify` block is a table. In the cell models that ship with Yosys 0.72 (ISC license), about 1,000 blocks hold about 30,700 statements, and under 1 in 100 of them is a path with an `if`. That `if` selects rows. It cannot nest, and no statement runs under it. A `clocking` block is a list of signals and a `primitive` is a truth table. Under (b) the score of a cell library would count the rows of its delay tables. Under (c) the `&&` in `if (a && b) (x => y) = 1;` costs 1 and the `if` costs 0. The price of (a) is that a `? :` costs 1 in a `localparam` (V6) and 0 in a `specparam`. | Decided 2026-12-16: (a). This is what releases 0.1.0 and 0.1.1 do |
+| V8 | Are assertions scored? | (a) No, all of an assertion scores 0. (b) The arrow of a property (`\|->`, `\|=>`) costs +1, and logical operators count as elsewhere. (c) What the assertion checks scores 0, and the statements it holds are scored as normal code. | (c). Under (b) the score depends on whether a team writes `assert property` or a macro call, and each added check raises the score of its block. Under (c) an `if` cannot hide after the `else` of an assertion. The price is that a long property scores 0. | Decided 2026-12-18: (c). Release 0.2.0 does (a) |
+| V9 | Are constraints scored? | (a) No, they score 0, the block after `randomize() with` included. (b) Yes, like the statements they read as (4.7). A `constraint` block of a class is a unit, and `a -> b` costs what `if (a) b` costs. | (b). A constraint with an `if` / `else if` chain reads like the same chain in a function. Release 0.2.0 was also uneven: in the block after `randomize() with` it charged an `&&` and gave an `if` no charge. The price is that a project with constraints gets new units, and that a constraint with many arrows under an `if` scores high. The highest of section 8 scores 80. | Decided 2026-12-18: (b). Release 0.2.0 scores a `constraint` block 0 |
+| V10 | Are covergroups scored? | (a) No, they score 0. (b) An `iff` guard and the logical operators in them count. | (a). A covergroup is a table, as a `specify` block is (V7). The verification code of section 8 holds 79 of them, with no `if` and no loop, and 66 of them hold no operator. The price is that an `&&` costs 1 in a function and 0 in a covergroup. | Decided 2026-12-18: (a). This is what release 0.2.0 does |
+| V11 | Are `randcase` and `randsequence` charged? | (a) Yes. `randcase` costs what `case` costs, and each part of a `randsequence` costs what the statement it reads as costs (4.7). (b) No. `randcase` is free and the statements in it are scored. `randsequence` scores 0, with all that is in it. | (a). The reader has to hold "one of these runs" in mind, as with a `case`. The price is that the `randsequence` rule is checked with hand-written cases only, since the code of section 8 holds none. | Decided 2026-12-18: (a). Release 0.2.0 does (b) |
 | R1 | How do units roll up to a module? | (a) Plain sum, with the unit count and highest unit shown next to it. (b) Sum plus a cost per block. | (a). A cost per block would push people toward fewer, larger blocks. | Decided 2026-12-15: (a) |
 | H1 | Do hardware extras add points: a signal assigned in many branches, mixed `=` and `<=`, number of states? | (a) No. (b) Yes, some of them. | (a) for the score. Any of them can become a separate column later if real designs show a need. | Decided 2026-12-15: (a) |
 | T1 | Does the tool ship with a default threshold? | (a) No default until the tool has run on real designs and the spread of scores is known. (b) A fixed number from day one. | (a). The paper gives no number. Sonar's own rule has a default for software, but I could not load the rule page on 2026-12-15 to confirm the value, so it is not quoted here. | Decided 2026-12-15: (a), and after the run of section 8 the default is 15 for a unit. The container total has no default |
@@ -595,9 +713,9 @@ Each row is a decision for the project owner. Sections 4 to 7 assume the recomme
 - **Timing.** Clock domain crossings, pipeline depth and the relation between a signal and its delayed copies are invisible to it.
 - **Bit widths and types.** The tool reads syntax only and does not compile the design. That is why `&` outside a condition cannot be classified.
 - **One configuration.** Every `` `ifdef `` branch and every `generate` branch is scored, even branches that are never built together.
-- **What is inside macros.** A macro call is free, and its body is not scored. The arguments of a macro call are not scored either, since the tool cannot know what the macro does with them.
+- **What is inside macros.** A macro call is free, and its body is not scored. The arguments of a macro call are not scored either, since the tool cannot know what the macro does with them. That holds for an assertion or a constraint that is written as a macro call too (4.7).
 - **Code that needs the preprocessor to make sense.** The tool reads the file as written. Where a macro or an `` `ifdef `` breaks the syntax, the tool reports the lines as not parsed and gives them no score. Section 8 lists the cases found so far.
-- **Assertions, properties, covergroups, constraints and `randsequence`.** See 4.7.
+- **What an assertion checks, properties, sequences and covergroups.** They score 0. See 4.7.
 - **`specify` blocks, `clocking` blocks and `primitive` tables.** See 4.7.
 - **Names, comments and layout.** Bad names make any score optimistic.
 - **Size.** A long flat block scores low. Length is a different number.
