@@ -14,7 +14,7 @@ Use it to:
 - see which lines make a block hard to follow
 
 > [!NOTE]
-> hairball is a prototype, version 0.2.0. The scoring rules are stable and tested. The command line may still change.
+> hairball is a prototype, version 0.3.0. The scoring rules are stable and tested. The command line may still change.
 
 ## Quick start
 
@@ -243,7 +243,7 @@ The method is Sonar's Cognitive Complexity[^paper], adapted to hardware code. A 
 Testbench code is scored by the same rules. A constraint of a class is scored like the statements it reads as, and a `randcase` costs what a `case` costs.
 
 > [!NOTE]
-> The rules for constraints, for `randcase` and for the statements of an assertion are in the code on `main`. Release 0.2.0 scores a constraint 0 and does not charge a `randcase`.
+> The rules for constraints, for `randcase` and for the statements of an assertion are new in release 0.3.0. Release 0.2.0 scores a constraint 0 and does not charge a `randcase`.
 
 ### What counts as a high score
 
@@ -353,7 +353,7 @@ A design that already exists will likely fail its first run. [Start with a basel
 A design that already exists has units over the limit, and nobody cleans them all up before the first CI run. A baseline is a file that records the scores that are over a limit today. With it, hairball fails only for what the file does not record: a new unit over the limit, or a recorded unit that got worse.
 
 > [!NOTE]
-> The two baseline options are in the code on `main`. Release 0.2.0 does not have them. Until the next release, build hairball yourself to use them.
+> The two baseline options are new in release 0.3.0. Release 0.2.0 does not have them.
 
 Write the baseline once, and commit it with the design:
 
@@ -491,7 +491,7 @@ hairball --json testdata/snippets/01_mux_assign.sv
 ```json
 {
   "tool": "hairball",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "limits": {
     "unit": 15,
     "module": null

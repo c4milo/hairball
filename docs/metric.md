@@ -578,7 +578,7 @@ The `&&` in the assertion is part of what it checks, so it costs 0 (V8). The `if
 
 ## 8. Worked examples: open-source designs
 
-These are the results of `hairball` 0.2.0 on four open-source designs, run on 2026-12-16. No file of these designs is part of this repository.
+These are the results of `hairball` 0.3.0 on four open-source designs, run on 2026-12-18. Release 0.2.0 gives the same scores for them. No file of these designs is part of this repository.
 
 Release 0.1.0 scores four testbench files of PicoRV32 higher than these tables do. Each of them has an `` `ifdef `` in the middle of a port list or a parameter list. Release 0.1.0 lost count of the open `` `ifdef `` there, so the rest of the file was one level too deep.
 
@@ -659,7 +659,7 @@ Ibex and SERV parsed in full. In OpenTitan's three folders, 3 lines in 2 files d
 
 ### Verification code
 
-The rules of 4.7 for the statements of an assertion, for constraints and for `randcase` (V8, V9 and V11) are newer than release 0.2.0. They change nothing in the tables above: the four designs score the same with them and without them.
+The rules of 4.7 for the statements of an assertion, for constraints and for `randcase` (V8, V9 and V11) are new in release 0.3.0. They change nothing in the tables above: the four designs score the same with them and without them.
 
 To see what the rules do, the verification code of Ibex and OpenTitan was scored on 2026-12-18, at the commits of the first table. It is testbench code with classes, random values and constraints. The folder `hw/ip/tlul` holds the RTL of that block as well. The Ibex part includes riscv-dv, a generator of random RISC-V programs that Ibex keeps a copy of. All of it has the Apache-2.0 license, and no file of it is part of this repository.
 
@@ -670,7 +670,7 @@ To see what the rules do, the verification code of Ibex and OpenTitan was scored
 
 The highest unit is the task `process_upstream_spi_host_fifo` in `spi_device_scoreboard.sv`, line 152. It scores 270 with or without the new rules.
 
-Without the rules of V8, V9 and V11 these folders score 11307 in all. With them they score 11951. Of the 644 new points, 543 are in constraints. The rest comes from 16 `randcase` statements and from the blocks after `randomize() with`. The folders hold 73 assertions that are written out, and no statement of them holds a branch or an operator that costs a point, so V8 changes no score here.
+Release 0.2.0 scores these folders 11307 in all. Release 0.3.0 scores them 11951. Of the 644 new points, 543 are in constraints. The rest comes from 16 `randcase` statements and from the blocks after `randomize() with`. The folders hold 73 assertions that are written out, and no statement of them holds a branch or an operator that costs a point, so V8 changes no score here.
 
 | Design | Constraint units | Score 0 | Over 5 | Over 15 | Highest |
 |---|---|---|---|---|---|
