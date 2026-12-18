@@ -255,7 +255,7 @@ test "an excluded folder is not searched, and an excluded file is not taken" {
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
-    const without_folders = try collect(arena, testing.io, Dir.cwd(), &.{"testdata"}, &.{ "snippets", "testdata/broken" });
+    const without_folders = try collect(arena, testing.io, Dir.cwd(), &.{"testdata"}, &.{ "snippets", "testdata/broken", "baseline" });
     try testing.expectEqual(@as(usize, 1), without_folders.paths.len);
     try testing.expectEqualStrings("testdata/limits/default_limit.sv", without_folders.paths[0]);
 

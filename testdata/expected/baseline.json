@@ -1,0 +1,302 @@
+{
+  "tool": "hairball",
+  "version": "0.2.0",
+  "limits": {
+    "unit": 2,
+    "module": 10
+  },
+  "summary": {
+    "files": 2,
+    "containers": 2,
+    "units": 11,
+    "score": 23,
+    "max_unit": 6,
+    "unparsed_files": 0,
+    "units_over_limit": 6,
+    "containers_over_limit": 1,
+    "units_in_baseline": 4,
+    "containers_in_baseline": 0,
+    "baseline_stale": 3
+  },
+  "baseline": {
+    "path": "testdata/baseline/older.txt",
+    "stale": [
+      {
+        "line": 12,
+        "path": "rtl/fifo.sv",
+        "container_kind": "module",
+        "container_name": "fifo",
+        "kind": "always_ff",
+        "name": "",
+        "recorded": 7,
+        "score": null
+      },
+      {
+        "line": 5,
+        "path": "rtl/link.sv",
+        "container_kind": "module",
+        "container_name": "link",
+        "kind": "always_ff",
+        "name": "",
+        "recorded": 8,
+        "score": 6
+      },
+      {
+        "line": 9,
+        "path": "rtl/link.sv",
+        "container_kind": "module",
+        "container_name": "link",
+        "kind": "task",
+        "name": "send",
+        "recorded": 5,
+        "score": null
+      }
+    ]
+  },
+  "files": [
+    {
+      "path": "testdata/baseline/rtl/link.sv",
+      "score": 20,
+      "unparsed": [],
+      "containers": [
+        {
+          "kind": "module",
+          "name": "link",
+          "line": 4,
+          "score": 20,
+          "max_unit": 6,
+          "over_limit": true,
+          "in_baseline": false,
+          "units": [
+            {
+              "kind": "scope",
+              "name": "",
+              "line": 4,
+              "score": 3,
+              "over_limit": true,
+              "in_baseline": false,
+              "increments": [
+                {
+                  "line": 63,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "generate if"
+                },
+                {
+                  "line": 65,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "generate else if"
+                },
+                {
+                  "line": 67,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "generate else"
+                }
+              ]
+            },
+            {
+              "kind": "always_ff",
+              "name": "",
+              "line": 19,
+              "score": 6,
+              "over_limit": true,
+              "in_baseline": true,
+              "increments": [
+                {
+                  "line": 20,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "if"
+                },
+                {
+                  "line": 21,
+                  "cost": 2,
+                  "nesting": 1,
+                  "what": "if"
+                },
+                {
+                  "line": 22,
+                  "cost": 3,
+                  "nesting": 2,
+                  "what": "if"
+                }
+              ]
+            },
+            {
+              "kind": "always_ff",
+              "name": "",
+              "line": 29,
+              "score": 3,
+              "over_limit": true,
+              "in_baseline": true,
+              "increments": [
+                {
+                  "line": 30,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "if"
+                },
+                {
+                  "line": 31,
+                  "cost": 2,
+                  "nesting": 1,
+                  "what": "if"
+                }
+              ]
+            },
+            {
+              "kind": "always_ff",
+              "name": "",
+              "line": 37,
+              "score": 1,
+              "over_limit": false,
+              "in_baseline": false,
+              "increments": [
+                {
+                  "line": 38,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "if"
+                }
+              ]
+            },
+            {
+              "kind": "always_comb",
+              "name": "p_busy",
+              "line": 43,
+              "score": 4,
+              "over_limit": true,
+              "in_baseline": false,
+              "increments": [
+                {
+                  "line": 45,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "if"
+                },
+                {
+                  "line": 45,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "&&"
+                },
+                {
+                  "line": 47,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "else if"
+                },
+                {
+                  "line": 49,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "else"
+                }
+              ]
+            },
+            {
+              "kind": "function",
+              "name": "parity",
+              "line": 54,
+              "score": 3,
+              "over_limit": true,
+              "in_baseline": true,
+              "increments": [
+                {
+                  "line": 56,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "for"
+                },
+                {
+                  "line": 57,
+                  "cost": 2,
+                  "nesting": 1,
+                  "what": "if"
+                }
+              ]
+            },
+            {
+              "kind": "assign",
+              "name": "crc_ok",
+              "line": 64,
+              "score": 0,
+              "over_limit": false,
+              "in_baseline": false,
+              "increments": []
+            },
+            {
+              "kind": "assign",
+              "name": "crc_ok",
+              "line": 66,
+              "score": 0,
+              "over_limit": false,
+              "in_baseline": false,
+              "increments": []
+            },
+            {
+              "kind": "assign",
+              "name": "crc_ok",
+              "line": 68,
+              "score": 0,
+              "over_limit": false,
+              "in_baseline": false,
+              "increments": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "testdata/baseline/rtl/timer.sv",
+      "score": 3,
+      "unparsed": [],
+      "containers": [
+        {
+          "kind": "module",
+          "name": "timer",
+          "line": 3,
+          "score": 3,
+          "max_unit": 3,
+          "over_limit": false,
+          "in_baseline": false,
+          "units": [
+            {
+              "kind": "always_ff",
+              "name": "",
+              "line": 10,
+              "score": 3,
+              "over_limit": true,
+              "in_baseline": true,
+              "increments": [
+                {
+                  "line": 11,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "if"
+                },
+                {
+                  "line": 12,
+                  "cost": 2,
+                  "nesting": 1,
+                  "what": "if"
+                }
+              ]
+            },
+            {
+              "kind": "assign",
+              "name": "expired",
+              "line": 17,
+              "score": 0,
+              "over_limit": false,
+              "in_baseline": false,
+              "increments": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

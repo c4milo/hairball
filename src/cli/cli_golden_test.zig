@@ -26,21 +26,27 @@ const limit_file = "testdata/limits/default_limit.sv";
 
 /// The example of the README: a UART receiver as one clocked block, and after a cleanup.
 const example_before = "examples/before";
+
+/// Two small designs, and the options that put some of their units over a limit. `older.txt`
+/// is a baseline of an older state of them, and `same.txt` the one that hairball writes.
+const baseline_rtl = "testdata/baseline/rtl";
+const baseline_older = "testdata/baseline/older.txt";
+const baseline_same = "testdata/baseline/same.txt";
 const example_after = "examples/after";
 
-const Run = struct {
+pub const Run = struct {
     status: u8,
     out: []const u8,
     err: []const u8,
 };
 
 /// Runs hairball with `arguments`, in memory.
-fn run(arena: Allocator, arguments: []const [:0]const u8) !Run {
+pub fn run(arena: Allocator, arguments: []const [:0]const u8) !Run {
     return run_in(arena, Dir.cwd(), arguments);
 }
 
 /// Runs hairball with `arguments`, in memory. The paths start from `cwd`.
-fn run_in(arena: Allocator, cwd: Dir, arguments: []const [:0]const u8) !Run {
+pub fn run_in(arena: Allocator, cwd: Dir, arguments: []const [:0]const u8) !Run {
     var out: std.Io.Writer.Allocating = .init(arena);
     var err: std.Io.Writer.Allocating = try .initCapacity(arena, err_capacity);
     const given = try arena.alloc([:0]const u8, arguments.len + 1);
@@ -95,10 +101,35 @@ const goldens = [_]Golden{
         .arguments = &.{ "--explain", example_before ++ "/uart_rx.sv" },
         .status = cli.constants.exit_over_limit,
     },
+    // A baseline that is older than the design, in each form of the report. Then one that
+    // is up to date.
+    .{
+        .file = "baseline_table.txt",
+        .arguments = &.{ "--threshold", "2", "--module-threshold", "10", "--baseline", baseline_older, baseline_rtl },
+        .status = cli.constants.exit_over_limit,
+    },
+    .{
+        .file = "baseline_explain.txt",
+        .arguments = &.{ "--explain", "--threshold", "2", "--module-threshold", "10", "--baseline", baseline_older, baseline_rtl },
+        .status = cli.constants.exit_over_limit,
+    },
+    .{
+        .file = "baseline.json",
+        .arguments = &.{ "--json", "--threshold", "2", "--module-threshold", "10", "--baseline", baseline_older, baseline_rtl },
+        .status = cli.constants.exit_over_limit,
+    },
+    .{
+        .file = "baseline_same.txt",
+        .arguments = &.{ "--threshold", "2", "--module-threshold", "10", "--baseline", baseline_same, baseline_rtl },
+    },
 };
 
 fn expect_golden(arena: Allocator, file: []const u8, actual: []const u8) !void {
-    const path = try std.fmt.allocPrint(arena, "testdata/expected/{s}", .{file});
+    return expect_stored(arena, try std.fmt.allocPrint(arena, "testdata/expected/{s}", .{file}), actual);
+}
+
+/// Compares `actual` with the stored file at `path`. `-Dupdate-golden` writes the file.
+pub fn expect_stored(arena: Allocator, path: []const u8, actual: []const u8) !void {
     if (build_options.update_golden) {
         return Dir.cwd().writeFile(testing.io, .{ .sub_path = path, .data = actual });
     }

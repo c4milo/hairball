@@ -22,6 +22,11 @@ pub const Options = struct {
         .container_limit = null,
     },
     format: Format = .table,
+    /// The baseline file to compare the scores with. Null when `--baseline` is not given.
+    baseline: ?[]const u8 = null,
+    /// The baseline file to write from the scores. Null when `--write-baseline` is not given.
+    /// One run has one of the two at most.
+    write_baseline: ?[]const u8 = null,
     strict: bool = false,
     verbose: bool = false,
 };
@@ -46,6 +51,8 @@ pub const help = std.fmt.comptimePrint(
     \\  --no-threshold        set no limit for a unit
     \\  --module-threshold N  exit with status 1 when a module scores more than N
     \\  --exclude PATH        leave out the files and folders named PATH, at any depth
+    \\  --baseline FILE       pass the scores over a limit that FILE records, and no other
+    \\  --write-baseline FILE record in FILE each score that is over a limit
     \\  --top N               list the N units with the highest scores
     \\  --all                 list the units and modules that score 0 too
     \\  --explain             list each increment of each score
@@ -55,8 +62,8 @@ pub const help = std.fmt.comptimePrint(
     \\  --version             print the version
     \\  -h, --help            print this text
     \\
-    \\Exit status: 0 when all is well, 1 when a score is over a limit, 2 for a wrong
-    \\argument or a file that could not be read or scored.
+    \\Exit status: 0 when all is well, 1 when a score is over a limit or the baseline is
+    \\out of date, 2 for a wrong argument or a file that could not be read or scored.
     \\
 , .{constants.unit_limit_default});
 
@@ -65,6 +72,8 @@ const Flag = enum {
     no_threshold,
     module_threshold,
     exclude,
+    baseline,
+    write_baseline,
     top,
     all,
     explain,
@@ -83,6 +92,8 @@ const flag_by_name: std.StaticStringMap(Flag) = .initComptime(.{
     .{ "--no-threshold", .no_threshold },
     .{ "--module-threshold", .module_threshold },
     .{ "--exclude", .exclude },
+    .{ "--baseline", .baseline },
+    .{ "--write-baseline", .write_baseline },
     .{ "--top", .top },
     .{ "--all", .all },
     .{ "--explain", .explain },
@@ -128,6 +139,9 @@ pub fn parse(arena: Allocator, given: []const [:0]const u8) Allocator.Error!Pars
         }
     }
     if (paths.items.len == 0) return .{ .usage_error = "no file or folder given" };
+    if (options.baseline != null and options.write_baseline != null) {
+        return .{ .usage_error = "give --baseline or --write-baseline, and not the two" };
+    }
     options.paths = paths.items;
     return .{ .run = options };
 }
@@ -148,6 +162,8 @@ fn option(arena: Allocator, options: *Options, rest: *Rest, argument: []const u8
         .module_threshold => return number(arena, &options.report.container_limit, rest, parts),
         .top => return number(arena, &options.report.top, rest, parts),
         .exclude => return exclude(arena, options, rest, parts),
+        .baseline => return file_name(arena, &options.baseline, rest, parts),
+        .write_baseline => return file_name(arena, &options.write_baseline, rest, parts),
         else => {},
     }
     if (parts.value != null) return try usage_error(arena, "option {s} takes no value", .{parts.name});
@@ -160,7 +176,7 @@ fn option(arena: Allocator, options: *Options, rest: *Rest, argument: []const u8
         .verbose => options.verbose = true,
         .version => return .version,
         .help => return .help,
-        .threshold, .module_threshold, .top, .exclude => unreachable,
+        .threshold, .module_threshold, .top, .exclude, .baseline, .write_baseline => unreachable,
     }
     return null;
 }
@@ -189,6 +205,15 @@ fn exclude(arena: Allocator, options: *Options, rest: *Rest, parts: Argument) Al
         return try usage_error(arena, "option {s} needs the name of a file or a folder", .{parts.name});
     }
     options.excludes = try std.mem.concat(arena, []const u8, &.{ options.excludes, &.{text} });
+    return null;
+}
+
+/// Reads the file name of an option into `target`, from `--name=file` or from the next
+/// argument.
+fn file_name(arena: Allocator, target: *?[]const u8, rest: *Rest, parts: Argument) Allocator.Error!?Parsed {
+    const text = parts.value orelse rest.next() orelse "";
+    if (text.len == 0) return try usage_error(arena, "option {s} needs the name of a file", .{parts.name});
+    target.* = text;
     return null;
 }
 
@@ -240,6 +265,22 @@ test "each --exclude adds a path to leave out" {
     try testing.expectEqualStrings("rtl", options.paths[0]);
 }
 
+test "--baseline and --write-baseline take the name of a file" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const none = try parse(arena, &.{ "hairball", "rtl" });
+    try testing.expect(none.run.baseline == null);
+    try testing.expect(none.run.write_baseline == null);
+    const read = try parse(arena, &.{ "hairball", "--baseline", "base.txt", "rtl" });
+    try testing.expectEqualStrings("base.txt", read.run.baseline.?);
+    try testing.expect(read.run.write_baseline == null);
+    try testing.expectEqual(@as(usize, 1), read.run.paths.len);
+    const write = try parse(arena, &.{ "hairball", "rtl", "--write-baseline=ci/base.txt" });
+    try testing.expectEqualStrings("ci/base.txt", write.run.write_baseline.?);
+    try testing.expect(write.run.baseline == null);
+}
+
 test "after two dashes each argument is a path" {
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
@@ -277,6 +318,12 @@ test "wrong arguments name what is wrong" {
         .{ .given = &.{ "hairball", "--json=yes", "a.sv" }, .message = "option --json takes no value" },
         .{ .given = &.{ "hairball", "a.sv", "--exclude" }, .message = "option --exclude needs the name of a file or a folder" },
         .{ .given = &.{ "hairball", "--exclude=./", "a.sv" }, .message = "option --exclude needs the name of a file or a folder" },
+        .{ .given = &.{ "hairball", "a.sv", "--baseline" }, .message = "option --baseline needs the name of a file" },
+        .{ .given = &.{ "hairball", "--write-baseline=", "a.sv" }, .message = "option --write-baseline needs the name of a file" },
+        .{
+            .given = &.{ "hairball", "--baseline", "a.txt", "--write-baseline", "b.txt", "a.sv" },
+            .message = "give --baseline or --write-baseline, and not the two",
+        },
     };
     for (cases) |case| {
         const parsed = try parse(arena, case.given);

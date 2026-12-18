@@ -9,6 +9,7 @@ const score = @import("score");
 const report = @import("report");
 const build_options = @import("build_options");
 const arguments = @import("cli_arguments.zig");
+const baseline_options = @import("cli_baseline.zig");
 const files = @import("cli_files.zig");
 
 pub const constants = @import("constants.zig");
@@ -20,7 +21,7 @@ pub const err_buffer_len_min = stdx.log.constants.record_len_max;
 const Allocator = std.mem.Allocator;
 
 /// Writes the problems of a run to the standard error, one line each.
-const Logger = stdx.log.Logger(.{ .format = .text, .level = .info });
+pub const Logger = stdx.log.Logger(.{ .format = .text, .level = .info });
 
 /// What a run reads from and writes to.
 pub const Context = struct {
@@ -88,8 +89,18 @@ fn score_paths(context: *const Context, options: *const arguments.Options) Error
         try scores.append(context.arena, file_score);
     }
 
-    try write_report(context, options.format, scores.items, options.report);
-    return exit_status(report.summarize(scores.items, options.report), failures, options.strict);
+    var report_options = options.report;
+    report_options.baseline = baseline_options.apply(context, &logger, options, scores.items, failures) catch |cause| switch (cause) {
+        // The report then has no baseline, and the status says that the run is not whole.
+        error.BaselineFailed => failed: {
+            failures += 1;
+            break :failed null;
+        },
+        else => |other| return other,
+    };
+
+    try write_report(context, options.format, scores.items, report_options);
+    return exit_status(report.summarize(scores.items, report_options), failures, options.strict);
 }
 
 fn score_file(context: *const Context, engine: *score.Engine, path: []const u8) !score.FileScore {
@@ -112,15 +123,18 @@ fn write_report(
 }
 
 /// A path that was not read counts more than a score over a limit: the scores are not whole.
+/// A baseline that was not read or written counts as such a path.
 fn exit_status(summary: report.Summary, failures: usize, strict: bool) u8 {
     if (failures != 0) return constants.exit_failure;
     if (strict and summary.unparsed_files != 0) return constants.exit_failure;
-    if (summary.units_over_limit != 0 or summary.containers_over_limit != 0) return constants.exit_over_limit;
+    if (summary.findings() != 0) return constants.exit_over_limit;
     return constants.exit_ok;
 }
 
 test {
     _ = @import("cli_arguments.zig");
+    _ = @import("cli_baseline.zig");
     _ = @import("cli_files.zig");
     _ = @import("cli_golden_test.zig");
+    _ = @import("cli_baseline_test.zig");
 }

@@ -1,0 +1,24 @@
+SCORE  UNIT                CONTAINER     LOCATION
+    6  always_ff           module link   testdata/baseline/rtl/link.sv:19
+    4  always_comb p_busy  module link   testdata/baseline/rtl/link.sv:43
+    3  module scope        module link   testdata/baseline/rtl/link.sv:4
+    3  always_ff           module link   testdata/baseline/rtl/link.sv:29
+    3  function parity     module link   testdata/baseline/rtl/link.sv:54
+    3  always_ff           module timer  testdata/baseline/rtl/timer.sv:10
+    1  always_ff           module link   testdata/baseline/rtl/link.sv:37
+
+TOTAL  UNITS    MAX  CONTAINER     LOCATION
+   20      9      6  module link   testdata/baseline/rtl/link.sv:4
+    3      2      3  module timer  testdata/baseline/rtl/timer.sv:3
+
+testdata/baseline/rtl/link.sv:4: error: [module-score] module link scored 20 (max 10, the baseline records 15)
+testdata/baseline/rtl/link.sv:4: error: [unit-score] module scope in module link scored 3 (max 2, not in the baseline)
+testdata/baseline/rtl/link.sv:43: error: [unit-score] always_comb p_busy in module link scored 4 (max 2, the baseline records 3)
+testdata/baseline/older.txt:12: error: [baseline] always_ff in module fifo of rtl/fifo.sv is recorded at 7 and is no longer over the limit
+testdata/baseline/rtl/link.sv:19: error: [baseline] always_ff in module link scored 6, and the baseline records 8
+testdata/baseline/older.txt:9: error: [baseline] task send in module link of rtl/link.sv is recorded at 5 and is no longer over the limit
+
+2 files, 2 containers, 11 units, score 23, highest unit 6
+6 units over the limit of 2, 4 of them in the baseline
+1 containers over the limit of 10, 0 of them in the baseline
+3 lines of the baseline are out of date; --write-baseline writes it again

@@ -1,0 +1,11 @@
+# hairball baseline 1
+# Each line is a unit, or the total of a container, that was over its limit when this
+# file was written. Fields, parted by a tab: score, kind, name, container, and the
+# path from this folder. Do not edit it: `hairball --write-baseline` writes it again.
+4	always_comb	p_busy	module link	rtl/link.sv
+6	always_ff	-	module link	rtl/link.sv
+3	always_ff	-	module link	rtl/link.sv
+3	function	parity	module link	rtl/link.sv
+3	scope	-	module link	rtl/link.sv
+20	total	-	module link	rtl/link.sv
+3	always_ff	-	module timer	rtl/timer.sv

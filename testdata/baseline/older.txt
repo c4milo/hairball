@@ -1,0 +1,12 @@
+# hairball baseline 1
+# An older state of rtl/, written by hand for the tests. Against the code of today:
+# the block that scores 6 was at 8, p_busy was at 3, the task send is gone, the total
+# of link was 15, the scope of link had no line, and fifo.sv is no longer there.
+8	always_ff	-	module link	rtl/link.sv
+3	always_ff	-	module link	rtl/link.sv
+3	always_comb	p_busy	module link	rtl/link.sv
+3	function	parity	module link	rtl/link.sv
+5	task	send	module link	rtl/link.sv
+15	total	-	module link	rtl/link.sv
+3	always_ff	-	module timer	rtl/timer.sv
+7	always_ff	-	module fifo	rtl/fifo.sv
