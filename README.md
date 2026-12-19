@@ -2,7 +2,7 @@
 
 hairball is a linter for Verilog and SystemVerilog. It gives each block of code a cognitive complexity score, a number for how hard the block is for a person to follow. It ranks the blocks, and it exits with an error when one of them is over a limit.
 
-https://github.com/user-attachments/assets/cdc76c80-6cc5-4471-b90b-c6df0c671b98
+https://github.com/user-attachments/assets/e19cbc95-cc5e-4524-a642-8d166eaf8ff6
 
 The demo is a video of 24 seconds with no sound. Pause it at any point to read the code. It runs hairball on the two versions of the [example](#example-clean-up-a-block-that-scores-45) in this repository. The points next to the code are the ones that `hairball --explain` lists for those lines. The same video is in the repository: [docs/demo/hairball.mp4](docs/demo/hairball.mp4).
 

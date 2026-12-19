@@ -31,7 +31,7 @@
 >
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=1280, height=890" />
+    <meta name="viewport" content="width=1280, height=970" />
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
     <style>
       * {
@@ -42,7 +42,7 @@
       html,
       body {
         width: 1280px;
-        height: 890px;
+        height: 970px;
         overflow: hidden;
         background: #0d1117;
       }
@@ -110,7 +110,7 @@
         left: 0;
         right: 0;
         top: 46px;
-        bottom: 190px;
+        bottom: 270px;
         padding-top: 5px;
         overflow: hidden;
       }
@@ -260,13 +260,14 @@
         border-radius: 3px;
       }
 
-      /* The band at the bottom: a caption, the score of the block so far, and a meter with the limit. */
+      /* The band at the bottom: a caption, the score of the block so far, and a meter with the limit.
+         Its last 80 pixels are empty. A video player draws its controls over them. */
       .band {
         position: absolute;
         left: 0;
         top: 700px;
         width: 100%;
-        height: 190px;
+        height: 270px;
         background: var(--bar, #161b22);
         border-top: 1px solid var(--rule, #30363d);
       }
@@ -350,7 +351,7 @@
         position: absolute;
         left: 0;
         right: 0;
-        bottom: 190px;
+        bottom: 270px;
         overflow: hidden;
       }
       .panel {
@@ -453,7 +454,7 @@
       data-start="0"
       data-duration="24.1"
       data-width="1280"
-      data-height="890"
+      data-height="970"
     >
       <div
         id="before"
@@ -464,7 +465,7 @@
         data-track-index="1"
         data-track-kind="graphics"
         data-width="1280"
-        data-height="890"
+        data-height="970"
       ></div>
       <div
         id="after"
@@ -475,7 +476,7 @@
         data-track-index="1"
         data-track-kind="graphics"
         data-width="1280"
-        data-height="890"
+        data-height="970"
       ></div>
       <div
         id="result"
@@ -486,7 +487,7 @@
         data-track-index="1"
         data-track-kind="graphics"
         data-width="1280"
-        data-height="890"
+        data-height="970"
       ></div>
     </div>
     <script>
