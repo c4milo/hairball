@@ -199,6 +199,8 @@ sby -t examples/uart_rx_eq.sby
 
 It runs four tasks, and each ends with `DONE (PASS, rc=0)`. Three of them are the proof for 4, 16 and 868 clock cycles in one bit. The fourth checks that the receiver in the proof can deliver a byte. These tasks ran with SymbiYosys 0.72, Yosys 0.72 and the solver Z3 5.4.2.
 
+CI runs the same command when a file under `examples/` changes. It then changes one condition in one version and checks that the proof fails. The steps are in `.github/workflows/proof.yml`, and the tools come from the [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build).
+
 The proof says that the two versions are equal. It does not say that either one is a correct receiver. The first part of the testbench checks that. The proof also treats the reset as a signal that changes in step with the clock.
 
 ## Read the report

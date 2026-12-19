@@ -1,0 +1,62 @@
+# Proves that the two versions of the example behave the same, with the command of the README:
+# `sby -t examples/uart_rx_eq.sby`. It starts when a file under `examples/` or this file
+# changes, and by hand. The tools come from the OSS CAD Suite of YosysHQ, one archive of about
+# 650 MiB that holds Yosys, SymbiYosys and the solver Z3. YosysHQ publishes a build for each
+# day. BUILD is the date of the one this job uses, and SHA256 is the checksum that GitHub
+# lists for its Linux x86-64 archive. To move to a newer build, change both.
+name: proof
+
+on:
+  push:
+    branches: [main]
+    paths: ["examples/**", .github/workflows/proof.yml]
+  pull_request:
+    paths: ["examples/**", .github/workflows/proof.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  equal:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env:
+      BUILD: "2026-12-19"
+      SHA256: 51d4d46f5133e8a0d970cf363b96698843fd8a9d3c774e5f0a26f07f98221d00
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the OSS CAD Suite
+        run: |
+          cd "$RUNNER_TEMP"
+          name="oss-cad-suite-linux-x64-${BUILD//-/}.tgz"
+          releases="https://github.com/YosysHQ/oss-cad-suite-build/releases"
+          curl -fsSLO --retry 3 "$releases/download/$BUILD/$name"
+          echo "$SHA256  $name" | sha256sum --check
+          tar -xzf "$name"
+          echo "$PWD/oss-cad-suite/bin" >> "$GITHUB_PATH"
+      - name: Print the versions of the tools
+        run: |
+          yosys -V
+          sby --version
+          z3 --version
+      - name: Prove that the two versions are equal
+        run: sby -t examples/uart_rx_eq.sby
+      # A proof that passes means little if it can never fail. This step changes one condition
+      # in the checkout of the "after" file, so that a good stop bit sets `frame_err`, and runs
+      # the proof for 4 clock cycles in one bit again. SymbiYosys has to end with status 2 (it
+      # found inputs that break an assertion) or 4 (it could not finish the proof). Another
+      # status means that the tools broke, which is no evidence about the proof.
+      - name: Check that the proof fails when one version is changed
+        run: |
+          sed -i 's/if (stop_end && !rx_q)/if (stop_end \&\& rx_q)/' examples/after/uart_rx.sv
+          if git diff --quiet examples/after/uart_rx.sv; then
+            echo "::error::the condition that this step changes is not in examples/after/uart_rx.sv"
+            exit 1
+          fi
+          status=0
+          sby -t examples/uart_rx_eq.sby bit4 || status=$?
+          if [[ $status -ne 2 && $status -ne 4 ]]; then
+            echo "::error::the proof of a changed design ended with status $status, expected 2 or 4"
+            exit 1
+          fi
