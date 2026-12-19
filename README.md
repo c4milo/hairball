@@ -2,9 +2,16 @@
 
 hairball is a linter for Verilog and SystemVerilog. It gives each block of code a cognitive complexity score, a number for how hard the block is for a person to follow. It ranks the blocks, and it exits with an error when one of them is over a limit.
 
-![The demo shows the points that hairball gives to the lines of a UART receiver. Each if adds 1 point, and each level of nesting adds 1 more. The one large block scores 45, the limit is 15, and hairball reports an error. After a cleanup of the same receiver, each condition has a name, the highest block scores 10 and hairball reports no error. The last frame shows the totals of the two versions as bars: 45 before, of which 23 points are for nesting, and 29 after, of which 4 points are for nesting.](docs/demo/hairball.gif)
+https://github.com/user-attachments/assets/cdc76c80-6cc5-4471-b90b-c6df0c671b98
 
-The demo runs hairball on the two versions of the [example](#example-clean-up-a-block-that-scores-45) in this repository. The points next to the code are the ones that `hairball --explain` lists for those lines. The last frame splits the total of each version in two: 1 point for each condition, and the points for nesting.
+The demo is a video of 24 seconds with no sound. Pause it at any point to read the code. It runs hairball on the two versions of the [example](#example-clean-up-a-block-that-scores-45) in this repository. The points next to the code are the ones that `hairball --explain` lists for those lines. The same video is in the repository: [docs/demo/hairball.mp4](docs/demo/hairball.mp4).
+
+<details>
+<summary>The video in words</summary>
+
+The video shows the points that hairball gives to the lines of a UART receiver. Each `if` adds 1 point, and each level of nesting adds 1 more. The one large block scores 45, the limit is 15, and hairball reports an error. After a cleanup of the same receiver, each condition has a name, the highest block scores 10 and hairball reports no error. The last frame splits the total of each version in two: 1 point for each condition, and the points for nesting. The total is 45 before, of which 23 points are for nesting, and 29 after, of which 4 points are for nesting.
+
+</details>
 
 Use it to:
 
@@ -612,22 +619,24 @@ Commit messages are [Conventional Commits](https://www.conventionalcommits.org):
 
 ### Keep the example and the demo in step
 
-Three places show what hairball prints for `examples/`: this page, the GIF, and the files `testdata/expected/example_*.txt`. `zig build test` checks the last of the three. When it reports a change there, update the samples on this page and the three scenes in `docs/demo/compositions/`. They hold a copy of the code, of the report and of the points that `hairball --explain` lists. The last scene holds the sums of those points.
+Three places show what hairball prints for `examples/`: this page, the video, and the files `testdata/expected/example_*.txt`. `zig build test` checks the last of the three. When it reports a change there, update the samples on this page and the three scenes in `docs/demo/compositions/`. They hold a copy of the code, of the report and of the points that `hairball --explain` lists. The last scene holds the sums of those points.
 
-`docs/demo/` is a [HyperFrames](https://github.com/heygen-com/hyperframes) project: HTML that renders to video. To render the GIF again you need Node.js 22 or later and FFmpeg:
+`docs/demo/` is a [HyperFrames](https://github.com/heygen-com/hyperframes) project: HTML that renders to video. To render the video again you need Node.js 22 or later and FFmpeg:
 
 ```bash
-npx hyperframes@0.9.52 render docs/demo --format gif --fps 15 -o docs/demo/hairball.gif
+npx hyperframes@0.9.52 render docs/demo --format mp4 --fps 30 --quality looks -o docs/demo/hairball.mp4
 ```
 
 `npx` downloads HyperFrames the first time. The render also needs the network: the page loads the GSAP animation library from the jsDelivr CDN, and HyperFrames fetches the JetBrains Mono font from Google Fonts.
+
+GitHub shows a video player on this page only for a file that was uploaded to GitHub as an attachment. A link to `docs/demo/hairball.mp4` stays a link. After a render, drag the new file into a comment box on github.com, for example in a new issue of this repository. GitHub uploads the file and writes its URL into the box. Put that URL in place of the one at the top of this page, on a line of its own.
 
 ### Layout
 
 | Path | What is there |
 |:---|:---|
 | `docs/metric.md` | the rules of the score and the worked examples |
-| `docs/demo/` | the GIF at the top of this page and its source |
+| `docs/demo/` | the video at the top of this page and its source |
 | `examples/` | a UART receiver before and after a cleanup, and its testbench. Written for this project |
 | `src/prefilter/` | blanks the arguments of macro calls before the parser sees the file |
 | `src/score/` | the scorer: one walk over the syntax tree of a file |
