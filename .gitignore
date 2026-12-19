@@ -13,6 +13,9 @@ docs/demo/renders/
 /after.vvp
 /before.txt
 /after.txt
+# What SymbiYosys writes beside examples/uart_rx_eq.sby when it runs without -t.
+/examples/uart_rx_eq/
+/examples/uart_rx_eq_*/
 
 # Zig build output and unpacked dependencies.
 .zig-cache/

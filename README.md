@@ -191,6 +191,16 @@ PASS: 3607 bytes received, every check held
 
 `cmp` prints nothing when the two files are equal. Each holds 11512 lines.
 
+The testbench tries many inputs. A proof covers all of them. [examples/uart_rx_eq.sv](examples/uart_rx_eq.sv) holds both versions, gives them the same inputs, and asserts that their outputs are equal in every clock cycle. [SymbiYosys](https://github.com/YosysHQ/sby) gives that module to a solver, which searches for inputs that break an assertion:
+
+```bash
+sby -t examples/uart_rx_eq.sby
+```
+
+It runs four tasks, and each ends with `DONE (PASS, rc=0)`. Three of them are the proof for 4, 16 and 868 clock cycles in one bit. The fourth checks that the receiver in the proof can deliver a byte. These tasks ran with SymbiYosys 0.72, Yosys 0.72 and the solver Z3 5.4.2.
+
+The proof says that the two versions are equal. It does not say that either one is a correct receiver. The first part of the testbench checks that. The proof also treats the reset as a signal that changes in step with the clock.
+
 ## Read the report
 
 The report uses two terms.
@@ -644,7 +654,7 @@ GitHub shows a video player on this page only for a file that was uploaded to Gi
 |:---|:---|
 | `docs/metric.md` | the rules of the score and the worked examples |
 | `docs/demo/` | the video at the top of this page and its source |
-| `examples/` | a UART receiver before and after a cleanup, and its testbench. Written for this project |
+| `examples/` | a UART receiver before and after a cleanup, its testbench, and a proof that the two behave the same. Written for this project |
 | `src/prefilter/` | blanks the arguments of macro calls before the parser sees the file |
 | `src/score/` | the scorer: one walk over the syntax tree of a file |
 | `src/baseline/` | the baseline file, and the comparison of its lines with the scores of a run |

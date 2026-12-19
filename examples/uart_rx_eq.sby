@@ -1,0 +1,58 @@
+# Proves that the two versions of the receiver behave the same. Run it with SymbiYosys from
+# the top folder of the repository:
+#
+#   sby -t examples/uart_rx_eq.sby
+#
+# Each task is one run of the solver. The number in the name of a task is CLKS_PER_BIT, the
+# clock cycles in one bit. The task `cover` checks that the proof is about something: it asks
+# the solver for inputs that make the receiver deliver a byte.
+#
+# With `-t`, SymbiYosys works in a temporary folder and removes it. Without `-t` it keeps one
+# folder for each task beside this file, with the trace of a failed proof in it. Those folders
+# hold copies of the source files, so remove them before you run hairball on examples/.
+
+[tasks]
+bit4 prove
+bit16 prove
+bit868 prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 4
+cover: mode cover
+cover: depth 56
+
+[engines]
+smtbmc z3
+
+[script]
+# Both files name their module uart_rx. Give each a name of its own.
+read_verilog -sv -formal before.sv
+rename uart_rx uart_rx_before
+read_verilog -sv -formal after.sv
+rename uart_rx uart_rx_after
+read_verilog -sv -formal uart_rx_eq.sv
+
+# Set the parameter of all three modules.
+bit4: chparam -set CLKS_PER_BIT 4
+bit16: chparam -set CLKS_PER_BIT 16
+bit868: chparam -set CLKS_PER_BIT 868
+cover: chparam -set CLKS_PER_BIT 4
+
+# Make the registers of both versions ports, so that uart_rx_eq can compare them.
+cd uart_rx_before
+expose w:state w:clk_cnt w:bit_cnt w:shift w:parity w:rx_meta w:rx_q w:rx_prev
+cd uart_rx_after
+expose w:state w:clk_cnt w:bit_cnt w:shift w:parity w:rx_meta w:rx_q w:rx_prev
+cd ..
+
+prep -top uart_rx_eq
+
+# The solver samples the reset on the clock edge.
+async2sync
+
+[files]
+before.sv examples/before/uart_rx.sv
+after.sv examples/after/uart_rx.sv
+examples/uart_rx_eq.sv
