@@ -5,7 +5,8 @@
 
   It has three scenes. compositions/before.html shows examples/before/uart_rx.sv, the points that
   hairball gives to its lines, and what hairball says about it. compositions/after.html does the
-  same for examples/after/uart_rx.sv. compositions/result.html compares the scores of the two.
+  same for examples/after/uart_rx.sv. compositions/result.html compares the totals of the two, and
+  says how many of the points are for nesting.
 
   Render it again from the root of the repository:
     npx hyperframes@0.9.52 render docs/demo --format gif --fps 15 -o docs/demo/hairball.gif
@@ -182,6 +183,36 @@
         top: 0;
         font-size: 17px;
         color: var(--dim, #8b949e);
+      }
+      /* The points of a line that belongs to another block than the one the meter counts. */
+      .inc.other .pt {
+        left: 900px;
+        height: 24px;
+        border: 2px solid #e3b341;
+        background: transparent;
+        color: #e3b341;
+        line-height: 20px;
+      }
+      .inc.other .why {
+        left: 958px;
+      }
+
+      /* A row that stands for lines that the editor does not show. */
+      .cl.gap {
+        background: var(--bar, #161b22);
+        border-top: 1px solid var(--rule, #30363d);
+        border-bottom: 1px solid var(--rule, #30363d);
+        line-height: 26px;
+        color: var(--dim, #8b949e);
+      }
+
+      /* A name that one block gives to a condition and another block reads. --on is 0 or 1. The
+         timeline sets it on both ends of the link at once. */
+      .nm {
+        --on: 0;
+        border-radius: 3px;
+        background: rgba(56, 139, 253, calc(var(--on) * 0.32));
+        box-shadow: 0 0 0 2px rgba(56, 139, 253, calc(var(--on) * 0.32)), 0 0 0 3px rgba(88, 166, 255, var(--on));
       }
 
       /* The map at the right: one bar for each line of the code, and one mark for each point. */
@@ -420,7 +451,7 @@
       id="main"
       data-composition-id="main"
       data-start="0"
-      data-duration="20.2"
+      data-duration="24.1"
       data-width="1280"
       data-height="890"
     >
@@ -440,7 +471,7 @@
         data-composition-id="after"
         data-composition-src="compositions/after.html"
         data-start="10.2"
-        data-duration="6.6"
+        data-duration="8.3"
         data-track-index="1"
         data-track-kind="graphics"
         data-width="1280"
@@ -450,8 +481,8 @@
         id="result"
         data-composition-id="result"
         data-composition-src="compositions/result.html"
-        data-start="16.8"
-        data-duration="3.4"
+        data-start="18.5"
+        data-duration="5.6"
         data-track-index="1"
         data-track-kind="graphics"
         data-width="1280"
