@@ -3,8 +3,9 @@
   The source of hairball.gif, the demo at the top of the README. It is a HyperFrames project:
   HTML that renders to video, https://github.com/heygen-com/hyperframes
 
-  It has two scenes. compositions/before.html shows examples/before/uart_rx.sv and what
-  hairball says about it. compositions/after.html does the same for examples/after/uart_rx.sv.
+  It has three scenes. compositions/before.html shows examples/before/uart_rx.sv, the points that
+  hairball gives to its lines, and what hairball says about it. compositions/after.html does the
+  same for examples/after/uart_rx.sv. compositions/result.html compares the scores of the two.
 
   Render it again from the root of the repository:
     npx hyperframes@0.9.52 render docs/demo --format gif --fps 15 -o docs/demo/hairball.gif
@@ -14,7 +15,7 @@
   data-composition-variables='[
     {"id": "ground", "type": "color", "label": "Editor background", "default": "#0d1117"},
     {"id": "panel", "type": "color", "label": "Terminal background", "default": "#010409"},
-    {"id": "bar", "type": "color", "label": "Tab bar", "default": "#161b22"},
+    {"id": "bar", "type": "color", "label": "Tab bar and score band", "default": "#161b22"},
     {"id": "rule", "type": "color", "label": "Borders", "default": "#30363d"},
     {"id": "ink", "type": "color", "label": "Text", "default": "#c9d1d9"},
     {"id": "dim", "type": "color", "label": "Comments", "default": "#8b949e"},
@@ -45,7 +46,7 @@
         background: #0d1117;
       }
 
-      /* What the two scenes share. */
+      /* What the scenes share. */
       #main {
         background: var(--ground, #0d1117);
         color: var(--ink, #c9d1d9);
@@ -93,25 +94,13 @@
         border-radius: 14px;
         font-weight: 700;
       }
-      .tag .score {
-        display: inline-block;
-        padding-left: 12px;
-        font-weight: 700;
-        opacity: 0;
-      }
       .tag-before .name {
         color: #ffdcd7;
         background: #8e1519;
       }
-      .tag-before .score {
-        color: var(--bad, #ff7b72);
-      }
       .tag-after .name {
         color: #d2f8d9;
         background: #196c2e;
-      }
-      .tag-after .score {
-        color: var(--good, #56d364);
       }
 
       /* The editor. */
@@ -120,10 +109,12 @@
         left: 0;
         right: 0;
         top: 46px;
-        bottom: 0;
+        bottom: 190px;
+        padding-top: 5px;
         overflow: hidden;
       }
       .cl {
+        position: relative;
         display: block;
         height: 28px;
         white-space: pre;
@@ -146,12 +137,189 @@
         color: var(--dim, #8b949e);
       }
 
-      /* The terminal panel. It slides up over the lower part of the editor. */
+      /* The points of a line, as `hairball --explain` lists them: one block in the indent for each
+         level of nesting, a rule from the code to the points, the points, and what they are for.
+         A line starts hidden. The timeline shows it. */
+      .inc {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 28px;
+        opacity: 0;
+      }
+      .lv {
+        position: absolute;
+        top: 5px;
+        width: 21px;
+        height: 18px;
+        border-radius: 3px;
+        background: #9e6a03;
+      }
+      .lead {
+        position: absolute;
+        top: 14px;
+        height: 1px;
+        background: var(--rule, #30363d);
+      }
+      .pt {
+        position: absolute;
+        left: 772px;
+        top: 2px;
+        width: 46px;
+        height: 24px;
+        border-radius: 6px;
+        background: #e3b341;
+        color: #0d1117;
+        font-size: 18px;
+        line-height: 24px;
+        font-weight: 700;
+        text-align: center;
+      }
+      .why {
+        position: absolute;
+        left: 830px;
+        top: 0;
+        font-size: 17px;
+        color: var(--dim, #8b949e);
+      }
+
+      /* The map at the right: one bar for each line of the code, and one mark for each point. */
+      .map {
+        position: absolute;
+        left: 1040px;
+        top: 46px;
+        width: 240px;
+        height: 654px;
+        background: var(--ground, #0d1117);
+        border-left: 1px solid var(--rule, #30363d);
+      }
+      .map-name {
+        position: absolute;
+        left: 16px;
+        top: 10px;
+        font-size: 14px;
+        line-height: 20px;
+        color: var(--dim, #8b949e);
+        white-space: pre;
+      }
+      .map-rows {
+        position: absolute;
+        left: 16px;
+        top: 40px;
+      }
+      .mm {
+        position: absolute;
+        height: 5px;
+        border-radius: 1px;
+        background: #3d444d;
+      }
+      .mp {
+        position: absolute;
+        height: 5px;
+        border-radius: 1px;
+        background: #e3b341;
+        opacity: 0;
+      }
+      .map-view {
+        position: absolute;
+        left: -8px;
+        width: 227px;
+        border: 1px solid #6e7681;
+        border-radius: 3px;
+      }
+
+      /* The band at the bottom: a caption, the score of the block so far, and a meter with the limit. */
+      .band {
+        position: absolute;
+        left: 0;
+        top: 700px;
+        width: 100%;
+        height: 190px;
+        background: var(--bar, #161b22);
+        border-top: 1px solid var(--rule, #30363d);
+      }
+      .cap {
+        position: absolute;
+        left: 40px;
+        top: 16px;
+        font-size: 28px;
+        line-height: 40px;
+        font-weight: 700;
+        color: #ffffff;
+        white-space: pre;
+        opacity: 0;
+      }
+      .cap.on {
+        opacity: 1;
+      }
+      /* --score is the score so far. The timeline sets it, and the number and the meter follow. */
+      .score {
+        --score: 0;
+        position: absolute;
+        left: 30px;
+        top: 66px;
+        width: 140px;
+        text-align: right;
+        font-size: 76px;
+        line-height: 88px;
+        font-weight: 700;
+        color: #3fb950;
+      }
+      .score::after {
+        counter-reset: score var(--score);
+        content: counter(score);
+      }
+      .limit {
+        position: absolute;
+        left: 557px;
+        top: 62px;
+        font-size: 17px;
+        line-height: 22px;
+        font-weight: 700;
+        color: #ffffff;
+      }
+      .track {
+        position: absolute;
+        left: 200px;
+        top: 90px;
+        width: 1040px;
+        height: 40px;
+        background: var(--ground, #0d1117);
+        border: 1px solid var(--rule, #30363d);
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .fill {
+        position: absolute;
+        inset: 0;
+        background: #3fb950;
+        transform-origin: left center;
+      }
+      .tick {
+        position: absolute;
+        left: 546px;
+        top: 66px;
+        width: 2px;
+        height: 72px;
+        background: #ffffff;
+      }
+      .unit {
+        position: absolute;
+        left: 200px;
+        top: 140px;
+        font-size: 17px;
+        line-height: 24px;
+        color: var(--dim, #8b949e);
+        white-space: pre;
+      }
+
+      /* The terminal panel. It slides up over the lower part of the editor, above the band. */
       .term {
         position: absolute;
         left: 0;
         right: 0;
-        bottom: 0;
+        bottom: 190px;
         overflow: hidden;
       }
       .panel {
@@ -161,12 +329,35 @@
         border-top: 1px solid var(--rule, #30363d);
       }
       .panel-bar {
+        position: relative;
         height: 34px;
         padding-left: 24px;
         font-size: 14px;
         line-height: 34px;
         letter-spacing: 0.08em;
         color: var(--dim, #8b949e);
+      }
+      /* The exit status of the command. It starts hidden. The timeline shows it. */
+      .exit {
+        position: absolute;
+        right: 24px;
+        top: 5px;
+        height: 24px;
+        padding: 0 12px;
+        border-radius: 12px;
+        font-size: 15px;
+        line-height: 24px;
+        font-weight: 700;
+        letter-spacing: 0;
+        opacity: 0;
+      }
+      .exit-before {
+        color: #ffdcd7;
+        background: #8e1519;
+      }
+      .exit-after {
+        color: #d2f8d9;
+        background: #196c2e;
       }
       .panel-body {
         padding: 8px 24px;
@@ -180,6 +371,13 @@
       /* A line that is printed later starts hidden. The timeline shows it. */
       .ln {
         opacity: 0;
+      }
+      /* The line that reports the block over the limit. */
+      .ln.err {
+        margin: 0 -12px;
+        padding: 0 12px;
+        background: #3c1618;
+        box-shadow: inset 3px 0 0 #f85149;
       }
       .ps {
         color: var(--prompt, #3fb950);
@@ -222,7 +420,7 @@
       id="main"
       data-composition-id="main"
       data-start="0"
-      data-duration="19.2"
+      data-duration="20.2"
       data-width="1280"
       data-height="890"
     >
@@ -231,7 +429,7 @@
         data-composition-id="before"
         data-composition-src="compositions/before.html"
         data-start="0"
-        data-duration="9.65"
+        data-duration="10.2"
         data-track-index="1"
         data-track-kind="graphics"
         data-width="1280"
@@ -241,8 +439,19 @@
         id="after"
         data-composition-id="after"
         data-composition-src="compositions/after.html"
-        data-start="9.65"
-        data-duration="9.55"
+        data-start="10.2"
+        data-duration="6.6"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1280"
+        data-height="890"
+      ></div>
+      <div
+        id="result"
+        data-composition-id="result"
+        data-composition-src="compositions/result.html"
+        data-start="16.8"
+        data-duration="3.4"
         data-track-index="1"
         data-track-kind="graphics"
         data-width="1280"

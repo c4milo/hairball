@@ -2,9 +2,9 @@
 
 hairball is a linter for Verilog and SystemVerilog. It gives each block of code a cognitive complexity score, a number for how hard the block is for a person to follow. It ranks the blocks, and it exits with an error when one of them is over a limit.
 
-![hairball scores the one large block of a UART receiver at 45 and reports it as an error. After a cleanup of the same receiver, the highest block scores 10 and hairball reports no error.](docs/demo/hairball.gif)
+![The demo shows the points that hairball gives to the lines of a UART receiver. Each if adds 1 point, and each level of nesting adds 1 more. The one large block scores 45, the limit is 15, and hairball reports an error. After a cleanup of the same receiver, the highest block scores 10 and hairball reports no error. The last frame shows one bar of 45 next to 11 bars of 10 or less.](docs/demo/hairball.gif)
 
-The demo runs hairball on the two versions of the [example](#example-clean-up-a-block-that-scores-45) in this repository.
+The demo runs hairball on the two versions of the [example](#example-clean-up-a-block-that-scores-45) in this repository. The points next to the code are the ones that `hairball --explain` lists for those lines.
 
 Use it to:
 
@@ -612,7 +612,7 @@ Commit messages are [Conventional Commits](https://www.conventionalcommits.org):
 
 ### Keep the example and the demo in step
 
-Three places show what hairball prints for `examples/`: this page, the GIF, and the files `testdata/expected/example_*.txt`. `zig build test` checks the last of the three. When it reports a change there, update the samples on this page and the two scenes in `docs/demo/compositions/`, which hold a copy of the code and of the report.
+Three places show what hairball prints for `examples/`: this page, the GIF, and the files `testdata/expected/example_*.txt`. `zig build test` checks the last of the three. When it reports a change there, update the samples on this page and the three scenes in `docs/demo/compositions/`. They hold a copy of the code, of the report and of the points that `hairball --explain` lists.
 
 `docs/demo/` is a [HyperFrames](https://github.com/heygen-com/hyperframes) project: HTML that renders to video. To render the GIF again you need Node.js 22 or later and FFmpeg:
 

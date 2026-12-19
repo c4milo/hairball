@@ -1,9 +1,12 @@
 <!--
-  The "after" scene of the demo: the same receiver after a cleanup in an editor, and hairball in a terminal panel.
+  The "after" scene of the demo: the same receiver after a cleanup in an editor, the points of each line, and hairball in a terminal panel.
 
-  The code lines are a copy of examples/after/uart_rx.sv. The terminal lines are what
-  hairball 0.1.0 prints for `hairball examples/after` at the root of this repository, which is also
-  testdata/expected/example_after.txt. When either changes, copy the new lines here.
+  The code lines are a copy of examples/after/uart_rx.sv. The points next to the code are what
+  `hairball --explain examples/after` lists for each line. The small map at the right has one bar for
+  each line of code, and at its right edge one mark for each line of `--explain`, as wide as its
+  points. The terminal lines are what hairball 0.3.0 prints for `hairball examples/after` at the
+  root of this repository, which is also testdata/expected/example_after.txt. When one of them changes, copy the new
+  lines here.
 -->
 <template>
   <style>
@@ -18,69 +21,22 @@
   <div id="root" data-composition-id="after" data-width="1280" data-height="890">
     <div class="tabs" data-layout-ignore>
       <span class="file">examples/after/uart_rx.sv</span>
-      <span class="tag tag-after"><span class="name">AFTER</span><span class="score" id="after-score">highest score 10</span></span>
+      <span class="tag tag-after"><span class="name">AFTER</span></span>
     </div>
     <div class="code" data-layout-allow-overflow data-layout-ignore>
       <div id="after-lines">
-        <span class="cl"><i class="no">49</i>  <b class="cm">// Where the bit timer stands.</b></span>
-        <span class="cl"><i class="no">50</i>  <b class="kw">logic</b> half_bit;</span>
-        <span class="cl"><i class="no">51</i>  <b class="kw">logic</b> full_bit;</span>
-        <span class="cl"><i class="no">52</i>  <b class="kw">assign</b> half_bit = (clk_cnt == HALF_BIT);</span>
-        <span class="cl"><i class="no">53</i>  <b class="kw">assign</b> full_bit = (clk_cnt == FULL_BIT);</span>
-        <span class="cl"><i class="no">54</i></span>
-        <span class="cl"><i class="no">55</i>  <b class="cm">// What happens in this clock cycle.</b></span>
-        <span class="cl"><i class="no">56</i>  <b class="kw">logic</b> rx_fall;</span>
-        <span class="cl"><i class="no">57</i>  <b class="kw">logic</b> start_ok;</span>
-        <span class="cl"><i class="no">58</i>  <b class="kw">logic</b> sample;</span>
-        <span class="cl"><i class="no">59</i>  <b class="kw">logic</b> stop_end;</span>
-        <span class="cl"><i class="no">60</i>  <b class="kw">logic</b> data_bit;</span>
-        <span class="cl"><i class="no">61</i>  <b class="kw">logic</b> last_bit;</span>
-        <span class="cl"><i class="no">62</i>  <b class="kw">logic</b> data_end;</span>
-        <span class="cl"><i class="no">63</i>  <b class="kw">logic</b> frame_ok;</span>
-        <span class="cl"><i class="no">64</i>  <b class="kw">assign</b> rx_fall  = rx_prev &amp;&amp; !rx_q;</span>
-        <span class="cl"><i class="no">65</i>  <b class="kw">assign</b> start_ok = (state == START) &amp;&amp; half_bit &amp;&amp; !rx_q;</span>
-        <span class="cl"><i class="no">66</i>  <b class="kw">assign</b> sample   = (state == DATA) &amp;&amp; full_bit;</span>
-        <span class="cl"><i class="no">67</i>  <b class="kw">assign</b> stop_end = (state == STOP) &amp;&amp; full_bit;</span>
-        <span class="cl"><i class="no">68</i>  <b class="kw">assign</b> data_bit = (bit_cnt &lt; <b class="num">4&#x27;d8</b>);</span>
-        <span class="cl"><i class="no">69</i>  <b class="kw">assign</b> last_bit = !data_bit || (bit_cnt == <b class="num">4&#x27;d7</b> &amp;&amp; !parity_en);</span>
-        <span class="cl"><i class="no">70</i>  <b class="kw">assign</b> data_end = sample &amp;&amp; last_bit;</span>
-        <span class="cl"><i class="no">71</i>  <b class="kw">assign</b> frame_ok = stop_end &amp;&amp; rx_q &amp;&amp; !parity_err;</span>
-        <span class="cl"><i class="no">72</i></span>
-        <span class="cl"><i class="no">73</i>  <b class="cm">// Two flops bring rx into the clock domain, and a third keeps its last value. They reset</b></span>
-        <span class="cl"><i class="no">74</i>  <b class="cm">// to 0, the level of a busy line, so a frame that is under way when the reset ends is not</b></span>
-        <span class="cl"><i class="no">75</i>  <b class="cm">// taken for a start bit.</b></span>
-        <span class="cl"><i class="no">76</i>  <b class="kw">always_ff</b> @(<b class="kw">posedge</b> clk <b class="kw">or</b> <b class="kw">negedge</b> rst_n) <b class="kw">begin</b> : p_sync</span>
-        <span class="cl"><i class="no">77</i>    <b class="kw">if</b> (!rst_n) <b class="kw">begin</b></span>
-        <span class="cl"><i class="no">78</i>      rx_meta &lt;= <b class="num">1&#x27;b0</b>;</span>
-        <span class="cl"><i class="no">79</i>      rx_q    &lt;= <b class="num">1&#x27;b0</b>;</span>
-        <span class="cl"><i class="no">80</i>      rx_prev &lt;= <b class="num">1&#x27;b0</b>;</span>
-        <span class="cl"><i class="no">81</i>    <b class="kw">end</b> <b class="kw">else</b> <b class="kw">begin</b></span>
-        <span class="cl"><i class="no">82</i>      rx_meta &lt;= rx;</span>
-        <span class="cl"><i class="no">83</i>      rx_q    &lt;= rx_meta;</span>
-        <span class="cl"><i class="no">84</i>      rx_prev &lt;= rx_q;</span>
-        <span class="cl"><i class="no">85</i>    <b class="kw">end</b></span>
-        <span class="cl"><i class="no">86</i>  <b class="kw">end</b></span>
-        <span class="cl"><i class="no">87</i></span>
-        <span class="cl"><i class="no">88</i>  <b class="cm">// The bit timer starts again when a bit ends and while the line is idle.</b></span>
-        <span class="cl"><i class="no">89</i>  <b class="kw">always_ff</b> @(<b class="kw">posedge</b> clk <b class="kw">or</b> <b class="kw">negedge</b> rst_n) <b class="kw">begin</b> : p_timer</span>
-        <span class="cl"><i class="no">90</i>    <b class="kw">if</b> (!rst_n) <b class="kw">begin</b></span>
-        <span class="cl"><i class="no">91</i>      clk_cnt &lt;= <b class="num">&#x27;0</b>;</span>
-        <span class="cl"><i class="no">92</i>    <b class="kw">end</b> <b class="kw">else</b> <b class="kw">begin</b></span>
-        <span class="cl"><i class="no">93</i>      clk_cnt &lt;= (state == IDLE || start_ok || full_bit) ? <b class="num">&#x27;0</b> : clk_cnt + <b class="num">1&#x27;b1</b>;</span>
-        <span class="cl"><i class="no">94</i>    <b class="kw">end</b></span>
-        <span class="cl"><i class="no">95</i>  <b class="kw">end</b></span>
         <span class="cl"><i class="no">96</i></span>
         <span class="cl"><i class="no">97</i>  <b class="cm">// One line for each state: what ends it, and what comes next.</b></span>
         <span class="cl"><i class="no">98</i>  <b class="kw">always_ff</b> @(<b class="kw">posedge</b> clk <b class="kw">or</b> <b class="kw">negedge</b> rst_n) <b class="kw">begin</b> : p_state</span>
         <span class="cl"><i class="no">99</i>    <b class="kw">if</b> (!rst_n) <b class="kw">begin</b></span>
         <span class="cl"><i class="no">100</i>      state &lt;= IDLE;</span>
         <span class="cl"><i class="no">101</i>    <b class="kw">end</b> <b class="kw">else</b> <b class="kw">begin</b></span>
-        <span class="cl"><i class="no">102</i>      <b class="kw">case</b> (state)</span>
-        <span class="cl"><i class="no">103</i>        IDLE:  <b class="kw">if</b> (rx_fall)       state &lt;= START;</span>
-        <span class="cl"><i class="no">104</i>        START: <b class="kw">if</b> (start_ok)      state &lt;= DATA;</span>
-        <span class="cl"><i class="no">105</i>               <b class="kw">else</b> <b class="kw">if</b> (half_bit) state &lt;= IDLE;</span>
-        <span class="cl"><i class="no">106</i>        DATA:  <b class="kw">if</b> (data_end)      state &lt;= STOP;</span>
-        <span class="cl"><i class="no">107</i>        STOP:  <b class="kw">if</b> (full_bit)      state &lt;= IDLE;</span>
+        <span class="cl"><i class="no">102</i>      <b class="kw">case</b> (state)<span class="inc" id="after-inc-10"><i class="lead" style="left: 302px; width: 462px"></i><span class="pt">+1</span><span class="why">case</span></span></span>
+        <span class="cl"><i class="no">103</i>        IDLE:  <b class="kw">if</b> (rx_fall)       state &lt;= START;<span class="inc" id="after-inc-11"><i class="lv" style="left: 148px"></i><i class="lead" style="left: 674px; width: 90px"></i><span class="pt">+2</span><span class="why">if (nesting 1)</span></span></span>
+        <span class="cl"><i class="no">104</i>        START: <b class="kw">if</b> (start_ok)      state &lt;= DATA;<span class="inc" id="after-inc-12"><i class="lv" style="left: 148px"></i><i class="lead" style="left: 662px; width: 102px"></i><span class="pt">+2</span><span class="why">if (nesting 1)</span></span></span>
+        <span class="cl"><i class="no">105</i>               <b class="kw">else</b> <b class="kw">if</b> (half_bit) state &lt;= IDLE;<span class="inc" id="after-inc-13"><i class="lead" style="left: 662px; width: 102px"></i><span class="pt">+1</span><span class="why">else if</span></span></span>
+        <span class="cl"><i class="no">106</i>        DATA:  <b class="kw">if</b> (data_end)      state &lt;= STOP;<span class="inc" id="after-inc-14"><i class="lv" style="left: 148px"></i><i class="lead" style="left: 662px; width: 102px"></i><span class="pt">+2</span><span class="why">if (nesting 1)</span></span></span>
+        <span class="cl"><i class="no">107</i>        STOP:  <b class="kw">if</b> (full_bit)      state &lt;= IDLE;<span class="inc" id="after-inc-15"><i class="lv" style="left: 148px"></i><i class="lead" style="left: 662px; width: 102px"></i><span class="pt">+2</span><span class="why">if (nesting 1)</span></span></span>
         <span class="cl"><i class="no">108</i>        <b class="kw">default</b>:                  state &lt;= IDLE;</span>
         <span class="cl"><i class="no">109</i>      <b class="kw">endcase</b></span>
         <span class="cl"><i class="no">110</i>    <b class="kw">end</b></span>
@@ -92,40 +48,120 @@
         <span class="cl"><i class="no">116</i>      bit_cnt &lt;= <b class="num">&#x27;0</b>;</span>
         <span class="cl"><i class="no">117</i>      shift   &lt;= <b class="num">&#x27;0</b>;</span>
         <span class="cl"><i class="no">118</i>      parity  &lt;= <b class="num">1&#x27;b0</b>;</span>
-        <span class="cl"><i class="no">119</i>    <b class="kw">end</b> <b class="kw">else</b> <b class="kw">if</b> (start_ok) <b class="kw">begin</b></span>
-        <span class="cl"><i class="no">120</i>      bit_cnt &lt;= <b class="num">&#x27;0</b>;</span>
-        <span class="cl"><i class="no">121</i>      parity  &lt;= parity_odd;</span>
-        <span class="cl"><i class="no">122</i>    <b class="kw">end</b> <b class="kw">else</b> <b class="kw">if</b> (sample &amp;&amp; data_bit) <b class="kw">begin</b></span>
-        <span class="cl"><i class="no">123</i>      bit_cnt &lt;= bit_cnt + <b class="num">1&#x27;b1</b>;</span>
-        <span class="cl"><i class="no">124</i>      shift   &lt;= {rx_q, shift[<b class="num">7</b>:<b class="num">1</b>]};</span>
-        <span class="cl"><i class="no">125</i>      parity  &lt;= parity ^ rx_q;</span>
-        <span class="cl"><i class="no">126</i>    <b class="kw">end</b></span>
-        <span class="cl"><i class="no">127</i>  <b class="kw">end</b></span>
-        <span class="cl"><i class="no">128</i></span>
-        <span class="cl"><i class="no">129</i>  <b class="cm">// The outputs: the byte, its strobe and the two error flags.</b></span>
-        <span class="cl"><i class="no">130</i>  <b class="kw">always_ff</b> @(<b class="kw">posedge</b> clk <b class="kw">or</b> <b class="kw">negedge</b> rst_n) <b class="kw">begin</b> : p_flags</span>
-        <span class="cl"><i class="no">131</i>    <b class="kw">if</b> (!rst_n) <b class="kw">begin</b></span>
-        <span class="cl"><i class="no">132</i>      data       &lt;= <b class="num">&#x27;0</b>;</span>
-        <span class="cl"><i class="no">133</i>      valid      &lt;= <b class="num">1&#x27;b0</b>;</span>
-        <span class="cl"><i class="no">134</i>      frame_err  &lt;= <b class="num">1&#x27;b0</b>;</span>
-        <span class="cl"><i class="no">135</i>      parity_err &lt;= <b class="num">1&#x27;b0</b>;</span>
-        <span class="cl"><i class="no">136</i>    <b class="kw">end</b> <b class="kw">else</b> <b class="kw">begin</b></span>
-        <span class="cl"><i class="no">137</i>      valid &lt;= frame_ok;</span>
-        <span class="cl"><i class="no">138</i>      <b class="kw">if</b> (frame_ok) data &lt;= shift;</span>
-        <span class="cl"><i class="no">139</i>      <b class="kw">if</b> (start_ok) <b class="kw">begin</b></span>
-        <span class="cl"><i class="no">140</i>        frame_err  &lt;= <b class="num">1&#x27;b0</b>;</span>
-        <span class="cl"><i class="no">141</i>        parity_err &lt;= <b class="num">1&#x27;b0</b>;</span>
-        <span class="cl"><i class="no">142</i>      <b class="kw">end</b></span>
-        <span class="cl"><i class="no">143</i>      <b class="kw">if</b> (sample &amp;&amp; !data_bit &amp;&amp; (rx_q != parity)) parity_err &lt;= <b class="num">1&#x27;b1</b>;</span>
-        <span class="cl"><i class="no">144</i>      <b class="kw">if</b> (stop_end &amp;&amp; !rx_q)                       frame_err  &lt;= <b class="num">1&#x27;b1</b>;</span>
-        <span class="cl"><i class="no">145</i>    <b class="kw">end</b></span>
-        <span class="cl"><i class="no">146</i>  <b class="kw">end</b></span>
-        <span class="cl"><i class="no">147</i><b class="kw">endmodule</b></span>
       </div>
     </div>
-    <div id="after-term" class="clip term" data-start="3.0" data-duration="6.55" data-track-index="1" data-layout-allow-occlusion>
+    <div class="map" data-layout-ignore>
+      <span class="map-name">the same logic: 11 blocks</span>
+      <div class="map-rows">
+        <i class="map-view" style="top: 221px; height: 165px"></i>
+        <i class="mm" id="after-mm-64" style="top: 0px; left: 4.8px; width: 84.0px"></i>
+        <i class="mp" id="after-mp-0" style="top: 0px; left: 176px; width: 6px"></i>
+        <i class="mm" id="after-mm-65" style="top: 7px; left: 4.8px; width: 134.4px"></i>
+        <i class="mp" id="after-mp-1" style="top: 7px; left: 176px; width: 6px"></i>
+        <i class="mm" id="after-mm-66" style="top: 14px; left: 4.8px; width: 110.4px"></i>
+        <i class="mp" id="after-mp-2" style="top: 14px; left: 176px; width: 6px"></i>
+        <i class="mm" id="after-mm-67" style="top: 21px; left: 4.8px; width: 110.4px"></i>
+        <i class="mp" id="after-mp-3" style="top: 21px; left: 176px; width: 6px"></i>
+        <i class="mm" id="after-mm-68" style="top: 28px; left: 4.8px; width: 84.0px"></i>
+        <i class="mm" id="after-mm-69" style="top: 35px; left: 4.8px; width: 151.2px"></i>
+        <i class="mp" id="after-mp-4" style="top: 35px; left: 176px; width: 6px"></i>
+        <i class="mp" id="after-mp-5" style="top: 35px; left: 183px; width: 6px"></i>
+        <i class="mm" id="after-mm-70" style="top: 42px; left: 4.8px; width: 88.8px"></i>
+        <i class="mp" id="after-mp-6" style="top: 42px; left: 176px; width: 6px"></i>
+        <i class="mm" id="after-mm-71" style="top: 49px; left: 4.8px; width: 120.0px"></i>
+        <i class="mp" id="after-mp-7" style="top: 49px; left: 176px; width: 6px"></i>
+        <i class="mm" id="after-mm-73" style="top: 63px; left: 4.8px; width: 163.2px"></i>
+        <i class="mm" id="after-mm-74" style="top: 70px; left: 4.8px; width: 163.2px"></i>
+        <i class="mm" id="after-mm-75" style="top: 77px; left: 4.8px; width: 60.0px"></i>
+        <i class="mm" id="after-mm-76" style="top: 84px; left: 4.8px; width: 134.4px"></i>
+        <i class="mm" id="after-mm-77" style="top: 91px; left: 9.6px; width: 40.8px"></i>
+        <i class="mm" id="after-mm-78" style="top: 98px; left: 14.4px; width: 38.4px"></i>
+        <i class="mm" id="after-mm-79" style="top: 105px; left: 14.4px; width: 38.4px"></i>
+        <i class="mm" id="after-mm-80" style="top: 112px; left: 14.4px; width: 38.4px"></i>
+        <i class="mm" id="after-mm-81" style="top: 119px; left: 9.6px; width: 33.6px"></i>
+        <i class="mm" id="after-mm-82" style="top: 126px; left: 14.4px; width: 33.6px"></i>
+        <i class="mm" id="after-mm-83" style="top: 133px; left: 14.4px; width: 45.6px"></i>
+        <i class="mm" id="after-mm-84" style="top: 140px; left: 14.4px; width: 38.4px"></i>
+        <i class="mm" id="after-mm-85" style="top: 147px; left: 9.6px; width: 7.2px"></i>
+        <i class="mm" id="after-mm-86" style="top: 154px; left: 4.8px; width: 7.2px"></i>
+        <i class="mm" id="after-mm-88" style="top: 168px; left: 4.8px; width: 163.2px"></i>
+        <i class="mm" id="after-mm-89" style="top: 175px; left: 4.8px; width: 136.8px"></i>
+        <i class="mm" id="after-mm-90" style="top: 182px; left: 9.6px; width: 40.8px"></i>
+        <i class="mm" id="after-mm-91" style="top: 189px; left: 14.4px; width: 33.6px"></i>
+        <i class="mm" id="after-mm-92" style="top: 196px; left: 9.6px; width: 33.6px"></i>
+        <i class="mm" id="after-mm-93" style="top: 203px; left: 14.4px; width: 153.6px"></i>
+        <i class="mp" id="after-mp-8" style="top: 203px; left: 176px; width: 6px"></i>
+        <i class="mp" id="after-mp-9" style="top: 203px; left: 183px; width: 6px"></i>
+        <i class="mm" id="after-mm-94" style="top: 210px; left: 9.6px; width: 7.2px"></i>
+        <i class="mm" id="after-mm-95" style="top: 217px; left: 4.8px; width: 7.2px"></i>
+        <i class="mm" id="after-mm-97" style="top: 231px; left: 4.8px; width: 148.8px"></i>
+        <i class="mm" id="after-mm-98" style="top: 238px; left: 4.8px; width: 136.8px"></i>
+        <i class="mm" id="after-mm-99" style="top: 245px; left: 9.6px; width: 40.8px"></i>
+        <i class="mm" id="after-mm-100" style="top: 252px; left: 14.4px; width: 33.6px"></i>
+        <i class="mm" id="after-mm-101" style="top: 259px; left: 9.6px; width: 33.6px"></i>
+        <i class="mm" id="after-mm-102" style="top: 266px; left: 14.4px; width: 28.8px"></i>
+        <i class="mp" id="after-mp-10" style="top: 266px; left: 176px; width: 6px"></i>
+        <i class="mm" id="after-mm-103" style="top: 273px; left: 19.2px; width: 98.4px"></i>
+        <i class="mp" id="after-mp-11" style="top: 273px; left: 176px; width: 13px"></i>
+        <i class="mm" id="after-mm-104" style="top: 280px; left: 19.2px; width: 96.0px"></i>
+        <i class="mp" id="after-mp-12" style="top: 280px; left: 176px; width: 13px"></i>
+        <i class="mm" id="after-mm-105" style="top: 287px; left: 36.0px; width: 79.2px"></i>
+        <i class="mp" id="after-mp-13" style="top: 287px; left: 176px; width: 6px"></i>
+        <i class="mm" id="after-mm-106" style="top: 294px; left: 19.2px; width: 96.0px"></i>
+        <i class="mp" id="after-mp-14" style="top: 294px; left: 176px; width: 13px"></i>
+        <i class="mm" id="after-mm-107" style="top: 301px; left: 19.2px; width: 96.0px"></i>
+        <i class="mp" id="after-mp-15" style="top: 301px; left: 176px; width: 13px"></i>
+        <i class="mm" id="after-mm-108" style="top: 308px; left: 19.2px; width: 96.0px"></i>
+        <i class="mm" id="after-mm-109" style="top: 315px; left: 14.4px; width: 16.8px"></i>
+        <i class="mm" id="after-mm-110" style="top: 322px; left: 9.6px; width: 7.2px"></i>
+        <i class="mm" id="after-mm-111" style="top: 329px; left: 4.8px; width: 7.2px"></i>
+        <i class="mm" id="after-mm-113" style="top: 343px; left: 4.8px; width: 163.2px"></i>
+        <i class="mm" id="after-mm-114" style="top: 350px; left: 4.8px; width: 136.8px"></i>
+        <i class="mm" id="after-mm-115" style="top: 357px; left: 9.6px; width: 40.8px"></i>
+        <i class="mm" id="after-mm-116" style="top: 364px; left: 14.4px; width: 33.6px"></i>
+        <i class="mm" id="after-mm-117" style="top: 371px; left: 14.4px; width: 33.6px"></i>
+        <i class="mm" id="after-mm-118" style="top: 378px; left: 14.4px; width: 38.4px"></i>
+        <i class="mm" id="after-mm-119" style="top: 385px; left: 9.6px; width: 67.2px"></i>
+        <i class="mp" id="after-mp-16" style="top: 385px; left: 176px; width: 6px"></i>
+        <i class="mm" id="after-mm-120" style="top: 392px; left: 14.4px; width: 33.6px"></i>
+        <i class="mm" id="after-mm-121" style="top: 399px; left: 14.4px; width: 52.8px"></i>
+        <i class="mm" id="after-mm-122" style="top: 406px; left: 9.6px; width: 91.2px"></i>
+        <i class="mp" id="after-mp-17" style="top: 406px; left: 176px; width: 6px"></i>
+        <i class="mp" id="after-mp-18" style="top: 406px; left: 183px; width: 6px"></i>
+        <i class="mm" id="after-mm-123" style="top: 413px; left: 14.4px; width: 62.4px"></i>
+        <i class="mm" id="after-mm-124" style="top: 420px; left: 14.4px; width: 72.0px"></i>
+        <i class="mm" id="after-mm-125" style="top: 427px; left: 14.4px; width: 60.0px"></i>
+        <i class="mm" id="after-mm-126" style="top: 434px; left: 9.6px; width: 7.2px"></i>
+        <i class="mm" id="after-mm-127" style="top: 441px; left: 4.8px; width: 7.2px"></i>
+        <i class="mm" id="after-mm-129" style="top: 455px; left: 4.8px; width: 146.4px"></i>
+        <i class="mm" id="after-mm-130" style="top: 462px; left: 4.8px; width: 136.8px"></i>
+        <i class="mm" id="after-mm-131" style="top: 469px; left: 9.6px; width: 40.8px"></i>
+        <i class="mm" id="after-mm-132" style="top: 476px; left: 14.4px; width: 40.8px"></i>
+        <i class="mm" id="after-mm-133" style="top: 483px; left: 14.4px; width: 45.6px"></i>
+        <i class="mm" id="after-mm-134" style="top: 490px; left: 14.4px; width: 45.6px"></i>
+        <i class="mm" id="after-mm-135" style="top: 497px; left: 14.4px; width: 45.6px"></i>
+        <i class="mm" id="after-mm-136" style="top: 504px; left: 9.6px; width: 33.6px"></i>
+        <i class="mm" id="after-mm-137" style="top: 511px; left: 14.4px; width: 43.2px"></i>
+        <i class="mm" id="after-mm-138" style="top: 518px; left: 14.4px; width: 67.2px"></i>
+        <i class="mp" id="after-mp-19" style="top: 518px; left: 176px; width: 6px"></i>
+        <i class="mm" id="after-mm-139" style="top: 525px; left: 14.4px; width: 45.6px"></i>
+        <i class="mp" id="after-mp-20" style="top: 525px; left: 176px; width: 6px"></i>
+        <i class="mm" id="after-mm-140" style="top: 532px; left: 19.2px; width: 45.6px"></i>
+        <i class="mm" id="after-mm-141" style="top: 539px; left: 19.2px; width: 45.6px"></i>
+        <i class="mm" id="after-mm-142" style="top: 546px; left: 14.4px; width: 7.2px"></i>
+        <i class="mm" id="after-mm-143" style="top: 553px; left: 14.4px; width: 153.6px"></i>
+        <i class="mp" id="after-mp-21" style="top: 553px; left: 176px; width: 6px"></i>
+        <i class="mp" id="after-mp-22" style="top: 553px; left: 183px; width: 6px"></i>
+        <i class="mm" id="after-mm-144" style="top: 560px; left: 14.4px; width: 153.6px"></i>
+        <i class="mp" id="after-mp-23" style="top: 560px; left: 176px; width: 6px"></i>
+        <i class="mp" id="after-mp-24" style="top: 560px; left: 183px; width: 6px"></i>
+        <i class="mm" id="after-mm-145" style="top: 567px; left: 9.6px; width: 7.2px"></i>
+        <i class="mm" id="after-mm-146" style="top: 574px; left: 4.8px; width: 7.2px"></i>
+      </div>
+    </div>
+    <div id="after-term" class="clip term" data-start="3.7" data-duration="2.9" data-track-index="1" data-layout-allow-occlusion>
       <div class="panel" id="after-panel">
-        <div class="panel-bar">TERMINAL</div>
+        <div class="panel-bar">TERMINAL<span class="exit exit-after" id="after-exit">exit status 0</span></div>
         <div class="panel-body">
           <span class="prompt" id="after-p1"><span class="ps">$</span> <span class="typed" id="after-p1-typed"><span class="cmd">hairball examples/after</span><span class="cur-pos"><i class="cur on" id="after-p1-cur" data-layout-allow-occlusion></i></span></span></span>
           <span class="ln after-out">SCORE  UNIT               CONTAINER       LOCATION</span>
@@ -149,6 +185,16 @@
           <span class="ln prompt" id="after-p2"><span class="ps">$</span> <span class="typed" id="after-p2-typed"><span class="cmd"></span><span class="cur-pos"><i class="cur" id="after-p2-cur" data-layout-allow-occlusion></i></span></span></span>
         </div>
       </div>
+    </div>
+    <div class="band" data-layout-ignore>
+      <span class="cap on" id="after-cap-1">After a cleanup: one line for each state.</span>
+      <span class="cap" id="after-cap-2">Now the highest block scores 10.</span>
+      <span class="cap" id="after-cap-3">The check passes.</span>
+      <span class="score" id="after-num"></span>
+      <span class="limit">limit 15</span>
+      <div class="track"><i class="fill" id="after-fill"></i></div>
+      <i class="tick"></i>
+      <span class="unit">score of always_ff p_state, line 98</span>
     </div>
   </div>
   <script>
@@ -179,29 +225,81 @@
       }
     }
 
-    // Scroll from line 49 to line 97.
-    tl.fromTo(
-      "#after-lines",
-      { y: 0 },
-      { y: -1344, duration: 0.45, ease: "power2.inOut" },
-      1.6,
-    );
+    // Shows the caption `next` in place of the caption `last` at `time`.
+    function caption(last, next, time) {
+      tl.set("#" + last, { opacity: 0 }, time);
+      tl.set("#" + next, { opacity: 1 }, time);
+    }
+
+    // Each step shows one line of `hairball --explain`: the points next to the code line when the
+    // line is in view, and a mark in the map. A step with a score also moves the number and the meter.
+    const steps = [
+      { id: 10, line: 102, at: 0.9, score: 1 },
+      { id: 11, line: 103, at: 1.2, score: 3 },
+      { id: 12, line: 104, at: 1.5, score: 5 },
+      { id: 13, line: 105, at: 1.8, score: 6 },
+      { id: 14, line: 106, at: 2.1, score: 8 },
+      { id: 15, line: 107, at: 2.4, score: 10 },
+      { id: 0, line: 64, at: 2.7 },
+      { id: 1, line: 65, at: 2.73 },
+      { id: 2, line: 66, at: 2.76 },
+      { id: 3, line: 67, at: 2.79 },
+      { id: 4, line: 69, at: 2.82 },
+      { id: 5, line: 69, at: 2.85 },
+      { id: 6, line: 70, at: 2.88 },
+      { id: 7, line: 71, at: 2.91 },
+      { id: 8, line: 93, at: 2.94 },
+      { id: 9, line: 93, at: 2.97 },
+      { id: 16, line: 119, at: 3.0 },
+      { id: 17, line: 122, at: 3.03 },
+      { id: 18, line: 122, at: 3.06 },
+      { id: 19, line: 138, at: 3.09 },
+      { id: 20, line: 139, at: 3.12 },
+      { id: 21, line: 143, at: 3.15 },
+      { id: 22, line: 143, at: 3.18 },
+      { id: 23, line: 144, at: 3.21 },
+      { id: 24, line: 144, at: 3.24 },
+    ];
+    let score = 0;
+    for (const step of steps) {
+      const shown = document.getElementById("after-inc-" + step.id);
+      if (shown) {
+        tl.fromTo(shown, { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.15, ease: "power2.out" }, step.at);
+      }
+      tl.set("#after-mp-" + step.id, { opacity: 1 }, step.at);
+      if (step.score === undefined) continue;
+      tl.set("#after-num", { "--score": step.score }, step.at);
+      tl.fromTo(
+        "#after-fill",
+        { scaleX: score / 45 },
+        { scaleX: step.score / 45, duration: 0.12, ease: "power1.out", immediateRender: score === 0 },
+        step.at,
+      );
+      if (score <= 15 && step.score > 15) {
+        tl.set("#after-fill", { backgroundColor: "#f85149" }, step.at);
+        tl.set("#after-num", { color: "#f85149" }, step.at);
+      }
+      score = step.score;
+    }
+
+    caption("after-cap-1", "after-cap-2", 2.7);
 
     // The terminal panel slides up, the command is typed, and the output prints.
-    tl.fromTo("#after-panel", { y: 610 }, { y: 0, duration: 0.3, ease: "power3.out" }, 3.0);
-    blink("after-p1-cur", 3.0, 3.45);
-    tl.set("#after-p1-cur", { opacity: 1 }, 3.45);
-    const typed = type("after-p1", 3.45, 0.04);
-    tl.set("#after-p1-cur", { opacity: 0 }, typed + 0.3);
+    tl.fromTo("#after-panel", { y: 610 }, { y: 0, duration: 0.3, ease: "power3.out" }, 3.7);
+    blink("after-p1-cur", 3.7, 4.0);
+    tl.set("#after-p1-cur", { opacity: 1 }, 4.0);
+    const typed = type("after-p1", 4.0, 0.03);
+    tl.set("#after-p1-cur", { opacity: 0 }, typed + 0.2);
     const lines = document.querySelectorAll(".after-out").length;
-    tl.set(".after-out", { opacity: 1, stagger: 0.022 }, typed + 0.3);
-    const printed = typed + 0.3 + 0.022 * lines;
+    tl.set(".after-out", { opacity: 1, stagger: 0.022 }, typed + 0.2);
+    const printed = typed + 0.2 + 0.022 * lines;
 
-    // The next prompt, and the score in the tag at the top right.
+    // The next prompt, the exit status, and the caption that says what it means.
     tl.set("#after-p2", { opacity: 1 }, printed);
     tl.set("#after-p2-cur", { opacity: 1 }, printed);
-    blink("after-p2-cur", printed, 9.55);
-    tl.fromTo("#after-score", { opacity: 0 }, { opacity: 1, duration: 0.2 }, printed);
+    blink("after-p2-cur", printed, 6.6);
+    tl.fromTo("#after-exit", { opacity: 0 }, { opacity: 1, duration: 0.15 }, printed);
+    caption("after-cap-2", "after-cap-3", printed);
 
     window.__timelines["after"] = tl;
   </script>
