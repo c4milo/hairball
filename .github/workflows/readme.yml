@@ -41,8 +41,8 @@ jobs:
   hairball:
     runs-on: ubuntu-latest
     env:
-      VERSION: v0.2.0
-      SHA256: 3d0a91d5c97b1bef5fcc0435ddf7c0714b340f4d5f6993d08d9b3ef2a9b07654
+      VERSION: v0.3.0
+      SHA256: 5ccde5c32562e0124a0b286344552a443cee07d7a0bfc38ac6b1a511f250704b
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install hairball
