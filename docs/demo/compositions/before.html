@@ -15,7 +15,7 @@
       inset: 0;
     }
     #before-term {
-      height: 386px;
+      height: 414px;
     }
   </style>
   <div id="root" data-composition-id="before" data-width="1280" data-height="970">
@@ -25,106 +25,106 @@
     </div>
     <div class="code" data-layout-allow-overflow data-layout-ignore>
       <div id="before-lines">
-        <span class="cl"><i class="no">94</i>          clk_cnt &lt;= clk_cnt + <b class="num">1&#x27;b1</b>;</span>
-        <span class="cl"><i class="no">95</i>        <b class="kw">end</b></span>
-        <span class="cl"><i class="no">96</i>      <b class="kw">end</b> <b class="kw">else</b> <b class="kw">if</b> (state == DATA) <b class="kw">begin</b><span class="inc" id="before-inc-8"><i class="lead" style="left: 554px; width: 210px"></i><span class="pt">+1</span><span class="why">else if</span></span></span>
-        <span class="cl"><i class="no">97</i>        <b class="kw">if</b> (clk_cnt == FULL_BIT) <b class="kw">begin</b><span class="inc" id="before-inc-9"><i class="lv" style="left: 148px"></i><i class="lead" style="left: 542px; width: 222px"></i><span class="pt">+2</span><span class="why">if (nesting 1)</span></span></span>
-        <span class="cl"><i class="no">98</i>          clk_cnt &lt;= <b class="num">&#x27;0</b>;</span>
-        <span class="cl"><i class="no">99</i>          <b class="kw">if</b> (bit_cnt &lt; <b class="num">4&#x27;d8</b>) <b class="kw">begin</b><span class="inc" id="before-inc-10"><i class="lv" style="left: 148px"></i><i class="lv" style="left: 172px"></i><i class="lead" style="left: 506px; width: 258px"></i><span class="pt">+3</span><span class="why">if (nesting 2)</span></span></span>
-        <span class="cl"><i class="no">100</i>            shift   &lt;= {rx_q, shift[<b class="num">7</b>:<b class="num">1</b>]};</span>
-        <span class="cl"><i class="no">101</i>            parity  &lt;= parity ^ rx_q;</span>
-        <span class="cl"><i class="no">102</i>            bit_cnt &lt;= bit_cnt + <b class="num">1&#x27;b1</b>;</span>
-        <span class="cl"><i class="no">103</i>            <b class="kw">if</b> (bit_cnt == <b class="num">4&#x27;d7</b>) <b class="kw">begin</b><span class="inc" id="before-inc-11"><i class="lv" style="left: 148px"></i><i class="lv" style="left: 172px"></i><i class="lv" style="left: 196px"></i><i class="lead" style="left: 542px; width: 222px"></i><span class="pt">+4</span><span class="why">if (nesting 3)</span></span></span>
-        <span class="cl"><i class="no">104</i>              <b class="kw">if</b> (!parity_en) <b class="kw">begin</b><span class="inc" id="before-inc-12"><i class="lv" style="left: 148px"></i><i class="lv" style="left: 172px"></i><i class="lv" style="left: 196px"></i><i class="lv" style="left: 220px"></i><i class="lead" style="left: 506px; width: 258px"></i><span class="pt">+5</span><span class="why">if (nesting 4)</span></span></span>
-        <span class="cl"><i class="no">105</i>                state &lt;= STOP;</span>
-        <span class="cl"><i class="no">106</i>              <b class="kw">end</b></span>
-        <span class="cl"><i class="no">107</i>            <b class="kw">end</b></span>
-        <span class="cl"><i class="no">108</i>          <b class="kw">end</b> <b class="kw">else</b> <b class="kw">begin</b><span class="inc" id="before-inc-13"><i class="lead" style="left: 374px; width: 390px"></i><span class="pt">+1</span><span class="why">else</span></span></span>
-        <span class="cl"><i class="no">109</i>            <b class="kw">if</b> (rx_q != parity) <b class="kw">begin</b><span class="inc" id="before-inc-14"><i class="lv" style="left: 148px"></i><i class="lv" style="left: 172px"></i><i class="lv" style="left: 196px"></i><i class="lead" style="left: 530px; width: 234px"></i><span class="pt">+4</span><span class="why">if (nesting 3)</span></span></span>
-        <span class="cl"><i class="no">110</i>              parity_err &lt;= <b class="num">1&#x27;b1</b>;</span>
-        <span class="cl"><i class="no">111</i>            <b class="kw">end</b></span>
-        <span class="cl"><i class="no">112</i>            state &lt;= STOP;</span>
-        <span class="cl"><i class="no">113</i>          <b class="kw">end</b></span>
-        <span class="cl"><i class="no">114</i>        <b class="kw">end</b> <b class="kw">else</b> <b class="kw">begin</b><span class="inc" id="before-inc-15"><i class="lead" style="left: 350px; width: 414px"></i><span class="pt">+1</span><span class="why">else</span></span></span>
-        <span class="cl"><i class="no">115</i>          clk_cnt &lt;= clk_cnt + <b class="num">1&#x27;b1</b>;</span>
-        <span class="cl"><i class="no">116</i>        <b class="kw">end</b></span>
+        <span class="cl"><i class="no">96</i>          clk_cnt &lt;= clk_cnt + <b class="num">1&#x27;b1</b>;</span>
+        <span class="cl"><i class="no">97</i>        <b class="kw">end</b></span>
+        <span class="cl"><i class="no">98</i>      <b class="kw">end</b> <b class="kw">else</b> <b class="kw">if</b> (state == DATA) <b class="kw">begin</b><span class="inc" id="before-inc-8"><i class="lead" style="left: 554px; width: 210px"></i><span class="pt">+1</span><span class="why">else if</span></span></span>
+        <span class="cl"><i class="no">99</i>        <b class="kw">if</b> (clk_cnt == FULL_BIT) <b class="kw">begin</b><span class="inc" id="before-inc-9"><i class="lv" style="left: 148px"></i><i class="lead" style="left: 542px; width: 222px"></i><span class="pt">+2</span><span class="why">if (nesting 1)</span></span></span>
+        <span class="cl"><i class="no">100</i>          clk_cnt &lt;= <b class="num">&#x27;0</b>;</span>
+        <span class="cl"><i class="no">101</i>          <b class="kw">if</b> (bit_cnt &lt; <b class="num">4&#x27;d8</b>) <b class="kw">begin</b><span class="inc" id="before-inc-10"><i class="lv" style="left: 148px"></i><i class="lv" style="left: 172px"></i><i class="lead" style="left: 506px; width: 258px"></i><span class="pt">+3</span><span class="why">if (nesting 2)</span></span></span>
+        <span class="cl"><i class="no">102</i>            shift   &lt;= {rx_q, shift[<b class="num">7</b>:<b class="num">1</b>]};</span>
+        <span class="cl"><i class="no">103</i>            parity  &lt;= parity ^ rx_q;</span>
+        <span class="cl"><i class="no">104</i>            bit_cnt &lt;= bit_cnt + <b class="num">1&#x27;b1</b>;</span>
+        <span class="cl"><i class="no">105</i>            <b class="kw">if</b> (bit_cnt == <b class="num">4&#x27;d7</b>) <b class="kw">begin</b><span class="inc" id="before-inc-11"><i class="lv" style="left: 148px"></i><i class="lv" style="left: 172px"></i><i class="lv" style="left: 196px"></i><i class="lead" style="left: 542px; width: 222px"></i><span class="pt">+4</span><span class="why">if (nesting 3)</span></span></span>
+        <span class="cl"><i class="no">106</i>              <b class="kw">if</b> (!parity_en) <b class="kw">begin</b><span class="inc" id="before-inc-12"><i class="lv" style="left: 148px"></i><i class="lv" style="left: 172px"></i><i class="lv" style="left: 196px"></i><i class="lv" style="left: 220px"></i><i class="lead" style="left: 506px; width: 258px"></i><span class="pt">+5</span><span class="why">if (nesting 4)</span></span></span>
+        <span class="cl"><i class="no">107</i>                state &lt;= STOP;</span>
+        <span class="cl"><i class="no">108</i>              <b class="kw">end</b></span>
+        <span class="cl"><i class="no">109</i>            <b class="kw">end</b></span>
+        <span class="cl"><i class="no">110</i>          <b class="kw">end</b> <b class="kw">else</b> <b class="kw">begin</b><span class="inc" id="before-inc-13"><i class="lead" style="left: 374px; width: 390px"></i><span class="pt">+1</span><span class="why">else</span></span></span>
+        <span class="cl"><i class="no">111</i>            <b class="kw">if</b> (rx_q != parity) <b class="kw">begin</b><span class="inc" id="before-inc-14"><i class="lv" style="left: 148px"></i><i class="lv" style="left: 172px"></i><i class="lv" style="left: 196px"></i><i class="lead" style="left: 530px; width: 234px"></i><span class="pt">+4</span><span class="why">if (nesting 3)</span></span></span>
+        <span class="cl"><i class="no">112</i>              parity_err &lt;= <b class="num">1&#x27;b1</b>;</span>
+        <span class="cl"><i class="no">113</i>            <b class="kw">end</b></span>
+        <span class="cl"><i class="no">114</i>            state &lt;= STOP;</span>
+        <span class="cl"><i class="no">115</i>          <b class="kw">end</b></span>
+        <span class="cl"><i class="no">116</i>        <b class="kw">end</b> <b class="kw">else</b> <b class="kw">begin</b><span class="inc" id="before-inc-15"><i class="lead" style="left: 350px; width: 414px"></i><span class="pt">+1</span><span class="why">else</span></span></span>
+        <span class="cl"><i class="no">117</i>          clk_cnt &lt;= clk_cnt + <b class="num">1&#x27;b1</b>;</span>
+        <span class="cl"><i class="no">118</i>        <b class="kw">end</b></span>
       </div>
     </div>
     <div class="map" data-layout-ignore>
       <span class="map-name">the whole block: 71 lines</span>
       <div class="map-rows">
         <i class="map-view" style="top: 214px; height: 165px"></i>
-        <i class="mm" id="before-mm-63" style="top: 0px; left: 4.8px; width: 112.8px"></i>
-        <i class="mm" id="before-mm-64" style="top: 7px; left: 9.6px; width: 40.8px"></i>
-        <i class="mm" id="before-mm-65" style="top: 14px; left: 14.4px; width: 45.6px"></i>
-        <i class="mm" id="before-mm-66" style="top: 21px; left: 14.4px; width: 40.8px"></i>
-        <i class="mm" id="before-mm-67" style="top: 28px; left: 14.4px; width: 40.8px"></i>
-        <i class="mm" id="before-mm-68" style="top: 35px; left: 14.4px; width: 40.8px"></i>
-        <i class="mm" id="before-mm-69" style="top: 42px; left: 14.4px; width: 45.6px"></i>
-        <i class="mm" id="before-mm-70" style="top: 49px; left: 14.4px; width: 40.8px"></i>
-        <i class="mm" id="before-mm-71" style="top: 56px; left: 14.4px; width: 45.6px"></i>
-        <i class="mm" id="before-mm-72" style="top: 63px; left: 14.4px; width: 45.6px"></i>
-        <i class="mm" id="before-mm-73" style="top: 70px; left: 14.4px; width: 45.6px"></i>
-        <i class="mm" id="before-mm-74" style="top: 77px; left: 9.6px; width: 33.6px"></i>
-        <i class="mm" id="before-mm-75" style="top: 84px; left: 14.4px; width: 33.6px"></i>
-        <i class="mm" id="before-mm-76" style="top: 91px; left: 14.4px; width: 57.6px"></i><i class="mp" id="before-mp-0" style="top: 91px; left: 176px; width: 6px"></i>
-        <i class="mm" id="before-mm-77" style="top: 98px; left: 19.2px; width: 64.8px"></i><i class="mp" id="before-mp-1" style="top: 98px; left: 176px; width: 13px"></i><i class="mp" id="before-mp-2" style="top: 98px; left: 190px; width: 6px"></i>
-        <i class="mm" id="before-mm-78" style="top: 105px; left: 24.0px; width: 40.8px"></i>
-        <i class="mm" id="before-mm-79" style="top: 112px; left: 24.0px; width: 33.6px"></i>
-        <i class="mm" id="before-mm-80" style="top: 119px; left: 19.2px; width: 7.2px"></i>
-        <i class="mm" id="before-mm-81" style="top: 126px; left: 14.4px; width: 81.6px"></i><i class="mp" id="before-mp-3" style="top: 126px; left: 176px; width: 6px"></i>
-        <i class="mm" id="before-mm-82" style="top: 133px; left: 19.2px; width: 72.0px"></i><i class="mp" id="before-mp-4" style="top: 133px; left: 176px; width: 13px"></i>
-        <i class="mm" id="before-mm-83" style="top: 140px; left: 24.0px; width: 38.4px"></i><i class="mp" id="before-mp-5" style="top: 140px; left: 176px; width: 20px"></i>
-        <i class="mm" id="before-mm-84" style="top: 147px; left: 28.8px; width: 45.6px"></i>
-        <i class="mm" id="before-mm-85" style="top: 154px; left: 28.8px; width: 40.8px"></i>
-        <i class="mm" id="before-mm-86" style="top: 161px; left: 28.8px; width: 40.8px"></i>
-        <i class="mm" id="before-mm-87" style="top: 168px; left: 28.8px; width: 60.0px"></i>
-        <i class="mm" id="before-mm-88" style="top: 175px; left: 28.8px; width: 45.6px"></i>
-        <i class="mm" id="before-mm-89" style="top: 182px; left: 28.8px; width: 45.6px"></i>
-        <i class="mm" id="before-mm-90" style="top: 189px; left: 24.0px; width: 33.6px"></i><i class="mp" id="before-mp-6" style="top: 189px; left: 176px; width: 6px"></i>
-        <i class="mm" id="before-mm-91" style="top: 196px; left: 28.8px; width: 33.6px"></i>
-        <i class="mm" id="before-mm-92" style="top: 203px; left: 24.0px; width: 7.2px"></i>
-        <i class="mm" id="before-mm-93" style="top: 210px; left: 19.2px; width: 33.6px"></i><i class="mp" id="before-mp-7" style="top: 210px; left: 176px; width: 6px"></i>
-        <i class="mm" id="before-mm-94" style="top: 217px; left: 24.0px; width: 62.4px"></i>
-        <i class="mm" id="before-mm-95" style="top: 224px; left: 19.2px; width: 7.2px"></i>
-        <i class="mm" id="before-mm-96" style="top: 231px; left: 14.4px; width: 79.2px"></i><i class="mp" id="before-mp-8" style="top: 231px; left: 176px; width: 6px"></i>
-        <i class="mm" id="before-mm-97" style="top: 238px; left: 19.2px; width: 72.0px"></i><i class="mp" id="before-mp-9" style="top: 238px; left: 176px; width: 13px"></i>
-        <i class="mm" id="before-mm-98" style="top: 245px; left: 24.0px; width: 33.6px"></i>
-        <i class="mm" id="before-mm-99" style="top: 252px; left: 24.0px; width: 60.0px"></i><i class="mp" id="before-mp-10" style="top: 252px; left: 176px; width: 20px"></i>
-        <i class="mm" id="before-mm-100" style="top: 259px; left: 28.8px; width: 72.0px"></i>
-        <i class="mm" id="before-mm-101" style="top: 266px; left: 28.8px; width: 60.0px"></i>
-        <i class="mm" id="before-mm-102" style="top: 273px; left: 28.8px; width: 62.4px"></i>
-        <i class="mm" id="before-mm-103" style="top: 280px; left: 28.8px; width: 62.4px"></i><i class="mp" id="before-mp-11" style="top: 280px; left: 176px; width: 27px"></i>
-        <i class="mm" id="before-mm-104" style="top: 287px; left: 33.6px; width: 50.4px"></i><i class="mp" id="before-mp-12" style="top: 287px; left: 176px; width: 34px"></i>
-        <i class="mm" id="before-mm-105" style="top: 294px; left: 38.4px; width: 33.6px"></i>
-        <i class="mm" id="before-mm-106" style="top: 301px; left: 33.6px; width: 7.2px"></i>
-        <i class="mm" id="before-mm-107" style="top: 308px; left: 28.8px; width: 7.2px"></i>
-        <i class="mm" id="before-mm-108" style="top: 315px; left: 24.0px; width: 33.6px"></i><i class="mp" id="before-mp-13" style="top: 315px; left: 176px; width: 6px"></i>
-        <i class="mm" id="before-mm-109" style="top: 322px; left: 28.8px; width: 60.0px"></i><i class="mp" id="before-mp-14" style="top: 322px; left: 176px; width: 27px"></i>
-        <i class="mm" id="before-mm-110" style="top: 329px; left: 33.6px; width: 45.6px"></i>
-        <i class="mm" id="before-mm-111" style="top: 336px; left: 28.8px; width: 7.2px"></i>
-        <i class="mm" id="before-mm-112" style="top: 343px; left: 28.8px; width: 33.6px"></i>
-        <i class="mm" id="before-mm-113" style="top: 350px; left: 24.0px; width: 7.2px"></i>
-        <i class="mm" id="before-mm-114" style="top: 357px; left: 19.2px; width: 33.6px"></i><i class="mp" id="before-mp-15" style="top: 357px; left: 176px; width: 6px"></i>
-        <i class="mm" id="before-mm-115" style="top: 364px; left: 24.0px; width: 62.4px"></i>
-        <i class="mm" id="before-mm-116" style="top: 371px; left: 19.2px; width: 7.2px"></i>
-        <i class="mm" id="before-mm-117" style="top: 378px; left: 14.4px; width: 33.6px"></i><i class="mp" id="before-mp-16" style="top: 378px; left: 176px; width: 6px"></i>
-        <i class="mm" id="before-mm-118" style="top: 385px; left: 19.2px; width: 72.0px"></i><i class="mp" id="before-mp-17" style="top: 385px; left: 176px; width: 13px"></i>
-        <i class="mm" id="before-mm-119" style="top: 392px; left: 24.0px; width: 33.6px"></i>
-        <i class="mm" id="before-mm-120" style="top: 399px; left: 24.0px; width: 36.0px"></i><i class="mp" id="before-mp-18" style="top: 399px; left: 176px; width: 20px"></i>
-        <i class="mm" id="before-mm-121" style="top: 406px; left: 28.8px; width: 52.8px"></i><i class="mp" id="before-mp-19" style="top: 406px; left: 176px; width: 27px"></i>
-        <i class="mm" id="before-mm-122" style="top: 413px; left: 33.6px; width: 36.0px"></i>
-        <i class="mm" id="before-mm-123" style="top: 420px; left: 33.6px; width: 33.6px"></i>
-        <i class="mm" id="before-mm-124" style="top: 427px; left: 28.8px; width: 7.2px"></i>
-        <i class="mm" id="before-mm-125" style="top: 434px; left: 24.0px; width: 33.6px"></i><i class="mp" id="before-mp-20" style="top: 434px; left: 176px; width: 6px"></i>
-        <i class="mm" id="before-mm-126" style="top: 441px; left: 28.8px; width: 43.2px"></i>
-        <i class="mm" id="before-mm-127" style="top: 448px; left: 24.0px; width: 7.2px"></i>
-        <i class="mm" id="before-mm-128" style="top: 455px; left: 19.2px; width: 33.6px"></i><i class="mp" id="before-mp-21" style="top: 455px; left: 176px; width: 6px"></i>
-        <i class="mm" id="before-mm-129" style="top: 462px; left: 24.0px; width: 62.4px"></i>
-        <i class="mm" id="before-mm-130" style="top: 469px; left: 19.2px; width: 7.2px"></i>
-        <i class="mm" id="before-mm-131" style="top: 476px; left: 14.4px; width: 7.2px"></i>
-        <i class="mm" id="before-mm-132" style="top: 483px; left: 9.6px; width: 7.2px"></i>
-        <i class="mm" id="before-mm-133" style="top: 490px; left: 4.8px; width: 7.2px"></i>
+        <i class="mm" id="before-mm-65" style="top: 0px; left: 4.8px; width: 112.8px"></i>
+        <i class="mm" id="before-mm-66" style="top: 7px; left: 9.6px; width: 40.8px"></i>
+        <i class="mm" id="before-mm-67" style="top: 14px; left: 14.4px; width: 45.6px"></i>
+        <i class="mm" id="before-mm-68" style="top: 21px; left: 14.4px; width: 40.8px"></i>
+        <i class="mm" id="before-mm-69" style="top: 28px; left: 14.4px; width: 40.8px"></i>
+        <i class="mm" id="before-mm-70" style="top: 35px; left: 14.4px; width: 40.8px"></i>
+        <i class="mm" id="before-mm-71" style="top: 42px; left: 14.4px; width: 45.6px"></i>
+        <i class="mm" id="before-mm-72" style="top: 49px; left: 14.4px; width: 40.8px"></i>
+        <i class="mm" id="before-mm-73" style="top: 56px; left: 14.4px; width: 45.6px"></i>
+        <i class="mm" id="before-mm-74" style="top: 63px; left: 14.4px; width: 45.6px"></i>
+        <i class="mm" id="before-mm-75" style="top: 70px; left: 14.4px; width: 45.6px"></i>
+        <i class="mm" id="before-mm-76" style="top: 77px; left: 9.6px; width: 33.6px"></i>
+        <i class="mm" id="before-mm-77" style="top: 84px; left: 14.4px; width: 33.6px"></i>
+        <i class="mm" id="before-mm-78" style="top: 91px; left: 14.4px; width: 57.6px"></i><i class="mp" id="before-mp-0" style="top: 91px; left: 176px; width: 6px"></i>
+        <i class="mm" id="before-mm-79" style="top: 98px; left: 19.2px; width: 64.8px"></i><i class="mp" id="before-mp-1" style="top: 98px; left: 176px; width: 13px"></i><i class="mp" id="before-mp-2" style="top: 98px; left: 190px; width: 6px"></i>
+        <i class="mm" id="before-mm-80" style="top: 105px; left: 24.0px; width: 40.8px"></i>
+        <i class="mm" id="before-mm-81" style="top: 112px; left: 24.0px; width: 33.6px"></i>
+        <i class="mm" id="before-mm-82" style="top: 119px; left: 19.2px; width: 7.2px"></i>
+        <i class="mm" id="before-mm-83" style="top: 126px; left: 14.4px; width: 81.6px"></i><i class="mp" id="before-mp-3" style="top: 126px; left: 176px; width: 6px"></i>
+        <i class="mm" id="before-mm-84" style="top: 133px; left: 19.2px; width: 72.0px"></i><i class="mp" id="before-mp-4" style="top: 133px; left: 176px; width: 13px"></i>
+        <i class="mm" id="before-mm-85" style="top: 140px; left: 24.0px; width: 38.4px"></i><i class="mp" id="before-mp-5" style="top: 140px; left: 176px; width: 20px"></i>
+        <i class="mm" id="before-mm-86" style="top: 147px; left: 28.8px; width: 45.6px"></i>
+        <i class="mm" id="before-mm-87" style="top: 154px; left: 28.8px; width: 40.8px"></i>
+        <i class="mm" id="before-mm-88" style="top: 161px; left: 28.8px; width: 40.8px"></i>
+        <i class="mm" id="before-mm-89" style="top: 168px; left: 28.8px; width: 60.0px"></i>
+        <i class="mm" id="before-mm-90" style="top: 175px; left: 28.8px; width: 45.6px"></i>
+        <i class="mm" id="before-mm-91" style="top: 182px; left: 28.8px; width: 45.6px"></i>
+        <i class="mm" id="before-mm-92" style="top: 189px; left: 24.0px; width: 33.6px"></i><i class="mp" id="before-mp-6" style="top: 189px; left: 176px; width: 6px"></i>
+        <i class="mm" id="before-mm-93" style="top: 196px; left: 28.8px; width: 33.6px"></i>
+        <i class="mm" id="before-mm-94" style="top: 203px; left: 24.0px; width: 7.2px"></i>
+        <i class="mm" id="before-mm-95" style="top: 210px; left: 19.2px; width: 33.6px"></i><i class="mp" id="before-mp-7" style="top: 210px; left: 176px; width: 6px"></i>
+        <i class="mm" id="before-mm-96" style="top: 217px; left: 24.0px; width: 62.4px"></i>
+        <i class="mm" id="before-mm-97" style="top: 224px; left: 19.2px; width: 7.2px"></i>
+        <i class="mm" id="before-mm-98" style="top: 231px; left: 14.4px; width: 79.2px"></i><i class="mp" id="before-mp-8" style="top: 231px; left: 176px; width: 6px"></i>
+        <i class="mm" id="before-mm-99" style="top: 238px; left: 19.2px; width: 72.0px"></i><i class="mp" id="before-mp-9" style="top: 238px; left: 176px; width: 13px"></i>
+        <i class="mm" id="before-mm-100" style="top: 245px; left: 24.0px; width: 33.6px"></i>
+        <i class="mm" id="before-mm-101" style="top: 252px; left: 24.0px; width: 60.0px"></i><i class="mp" id="before-mp-10" style="top: 252px; left: 176px; width: 20px"></i>
+        <i class="mm" id="before-mm-102" style="top: 259px; left: 28.8px; width: 72.0px"></i>
+        <i class="mm" id="before-mm-103" style="top: 266px; left: 28.8px; width: 60.0px"></i>
+        <i class="mm" id="before-mm-104" style="top: 273px; left: 28.8px; width: 62.4px"></i>
+        <i class="mm" id="before-mm-105" style="top: 280px; left: 28.8px; width: 62.4px"></i><i class="mp" id="before-mp-11" style="top: 280px; left: 176px; width: 27px"></i>
+        <i class="mm" id="before-mm-106" style="top: 287px; left: 33.6px; width: 50.4px"></i><i class="mp" id="before-mp-12" style="top: 287px; left: 176px; width: 34px"></i>
+        <i class="mm" id="before-mm-107" style="top: 294px; left: 38.4px; width: 33.6px"></i>
+        <i class="mm" id="before-mm-108" style="top: 301px; left: 33.6px; width: 7.2px"></i>
+        <i class="mm" id="before-mm-109" style="top: 308px; left: 28.8px; width: 7.2px"></i>
+        <i class="mm" id="before-mm-110" style="top: 315px; left: 24.0px; width: 33.6px"></i><i class="mp" id="before-mp-13" style="top: 315px; left: 176px; width: 6px"></i>
+        <i class="mm" id="before-mm-111" style="top: 322px; left: 28.8px; width: 60.0px"></i><i class="mp" id="before-mp-14" style="top: 322px; left: 176px; width: 27px"></i>
+        <i class="mm" id="before-mm-112" style="top: 329px; left: 33.6px; width: 45.6px"></i>
+        <i class="mm" id="before-mm-113" style="top: 336px; left: 28.8px; width: 7.2px"></i>
+        <i class="mm" id="before-mm-114" style="top: 343px; left: 28.8px; width: 33.6px"></i>
+        <i class="mm" id="before-mm-115" style="top: 350px; left: 24.0px; width: 7.2px"></i>
+        <i class="mm" id="before-mm-116" style="top: 357px; left: 19.2px; width: 33.6px"></i><i class="mp" id="before-mp-15" style="top: 357px; left: 176px; width: 6px"></i>
+        <i class="mm" id="before-mm-117" style="top: 364px; left: 24.0px; width: 62.4px"></i>
+        <i class="mm" id="before-mm-118" style="top: 371px; left: 19.2px; width: 7.2px"></i>
+        <i class="mm" id="before-mm-119" style="top: 378px; left: 14.4px; width: 33.6px"></i><i class="mp" id="before-mp-16" style="top: 378px; left: 176px; width: 6px"></i>
+        <i class="mm" id="before-mm-120" style="top: 385px; left: 19.2px; width: 72.0px"></i><i class="mp" id="before-mp-17" style="top: 385px; left: 176px; width: 13px"></i>
+        <i class="mm" id="before-mm-121" style="top: 392px; left: 24.0px; width: 33.6px"></i>
+        <i class="mm" id="before-mm-122" style="top: 399px; left: 24.0px; width: 36.0px"></i><i class="mp" id="before-mp-18" style="top: 399px; left: 176px; width: 20px"></i>
+        <i class="mm" id="before-mm-123" style="top: 406px; left: 28.8px; width: 52.8px"></i><i class="mp" id="before-mp-19" style="top: 406px; left: 176px; width: 27px"></i>
+        <i class="mm" id="before-mm-124" style="top: 413px; left: 33.6px; width: 36.0px"></i>
+        <i class="mm" id="before-mm-125" style="top: 420px; left: 33.6px; width: 33.6px"></i>
+        <i class="mm" id="before-mm-126" style="top: 427px; left: 28.8px; width: 7.2px"></i>
+        <i class="mm" id="before-mm-127" style="top: 434px; left: 24.0px; width: 33.6px"></i><i class="mp" id="before-mp-20" style="top: 434px; left: 176px; width: 6px"></i>
+        <i class="mm" id="before-mm-128" style="top: 441px; left: 28.8px; width: 43.2px"></i>
+        <i class="mm" id="before-mm-129" style="top: 448px; left: 24.0px; width: 7.2px"></i>
+        <i class="mm" id="before-mm-130" style="top: 455px; left: 19.2px; width: 33.6px"></i><i class="mp" id="before-mp-21" style="top: 455px; left: 176px; width: 6px"></i>
+        <i class="mm" id="before-mm-131" style="top: 462px; left: 24.0px; width: 62.4px"></i>
+        <i class="mm" id="before-mm-132" style="top: 469px; left: 19.2px; width: 7.2px"></i>
+        <i class="mm" id="before-mm-133" style="top: 476px; left: 14.4px; width: 7.2px"></i>
+        <i class="mm" id="before-mm-134" style="top: 483px; left: 9.6px; width: 7.2px"></i>
+        <i class="mm" id="before-mm-135" style="top: 490px; left: 4.8px; width: 7.2px"></i>
       </div>
     </div>
     <div id="before-term" class="clip term" data-start="7.2" data-duration="3.0" data-track-index="1" data-layout-allow-occlusion>
@@ -132,15 +132,16 @@
         <div class="panel-bar">TERMINAL<span class="exit exit-before" id="before-exit">exit status 1</span></div>
         <div class="panel-body">
           <span class="prompt" id="before-p1"><span class="ps">$</span> <span class="typed" id="before-p1-typed"><span class="cmd">hairball examples/before</span><span class="cur-pos"><i class="cur on" id="before-p1-cur" data-layout-allow-occlusion></i></span></span></span>
-          <span class="ln before-out">SCORE  UNIT       CONTAINER       LOCATION</span>
-          <span class="ln before-out">   45  always_ff  module uart_rx  examples/before/uart_rx.sv:63</span>
+          <span class="ln before-out">SCORE  UNIT          CONTAINER       LOCATION</span>
+          <span class="ln before-out">   45  always_ff     module uart_rx  examples/before/uart_rx.sv:65</span>
+          <span class="ln before-out">    1  module scope  module uart_rx  examples/before/uart_rx.sv:17</span>
           <span class="ln before-out"></span>
           <span class="ln before-out">TOTAL  UNITS    MAX  CONTAINER       LOCATION</span>
-          <span class="ln before-out">   45      3     45  module uart_rx  examples/before/uart_rx.sv:17</span>
+          <span class="ln before-out">   46      3     45  module uart_rx  examples/before/uart_rx.sv:17</span>
           <span class="ln before-out"></span>
-          <span class="ln before-out err">examples/before/uart_rx.sv:63: error: [unit-score] always_ff in module uart_rx scored 45 (max 15)</span>
+          <span class="ln before-out err">examples/before/uart_rx.sv:65: error: [unit-score] always_ff in module uart_rx scored 45 (max 15)</span>
           <span class="ln before-out"></span>
-          <span class="ln before-out">1 files, 1 containers, 3 units, score 45, highest unit 45</span>
+          <span class="ln before-out">1 files, 1 containers, 3 units, score 46, highest unit 45</span>
           <span class="ln before-out">1 units over the limit of 15</span>
           <span class="ln prompt" id="before-p2"><span class="ps">$</span> <span class="typed" id="before-p2-typed"><span class="cmd"></span><span class="cur-pos"><i class="cur" id="before-p2-cur" data-layout-allow-occlusion></i></span></span></span>
         </div>
@@ -155,7 +156,7 @@
       <span class="limit">limit 15</span>
       <div class="track"><i class="fill" id="before-fill"></i></div>
       <i class="tick"></i>
-      <span class="unit">score of always_ff, line 63</span>
+      <span class="unit">score of always_ff, line 65</span>
     </div>
   </div>
   <script>
@@ -195,28 +196,28 @@
     // Each step shows one line of `hairball --explain`: the points next to the code line when the
     // line is in view, and a mark in the map. A step with a score also moves the number and the meter.
     const steps = [
-      { id: 8, line: 96, at: 1.7, score: 1 },
-      { id: 9, line: 97, at: 2.1, score: 3 },
-      { id: 10, line: 99, at: 2.5, score: 6 },
-      { id: 11, line: 103, at: 2.9, score: 10 },
-      { id: 12, line: 104, at: 3.3, score: 15 },
-      { id: 13, line: 108, at: 4.0, score: 16 },
-      { id: 14, line: 109, at: 4.3, score: 20 },
-      { id: 15, line: 114, at: 4.6, score: 21 },
-      { id: 0, line: 76, at: 5.0, score: 22 },
-      { id: 1, line: 77, at: 5.07, score: 24 },
-      { id: 2, line: 77, at: 5.14, score: 25 },
-      { id: 3, line: 81, at: 5.21, score: 26 },
-      { id: 4, line: 82, at: 5.28, score: 28 },
-      { id: 5, line: 83, at: 5.35, score: 31 },
-      { id: 6, line: 90, at: 5.42, score: 32 },
-      { id: 7, line: 93, at: 5.49, score: 33 },
-      { id: 16, line: 117, at: 5.56, score: 34 },
-      { id: 17, line: 118, at: 5.63, score: 36 },
-      { id: 18, line: 120, at: 5.7, score: 39 },
-      { id: 19, line: 121, at: 5.77, score: 43 },
-      { id: 20, line: 125, at: 5.84, score: 44 },
-      { id: 21, line: 128, at: 5.91, score: 45 },
+      { id: 8, line: 98, at: 1.7, score: 1 },
+      { id: 9, line: 99, at: 2.1, score: 3 },
+      { id: 10, line: 101, at: 2.5, score: 6 },
+      { id: 11, line: 105, at: 2.9, score: 10 },
+      { id: 12, line: 106, at: 3.3, score: 15 },
+      { id: 13, line: 110, at: 4.0, score: 16 },
+      { id: 14, line: 111, at: 4.3, score: 20 },
+      { id: 15, line: 116, at: 4.6, score: 21 },
+      { id: 0, line: 78, at: 5.0, score: 22 },
+      { id: 1, line: 79, at: 5.07, score: 24 },
+      { id: 2, line: 79, at: 5.14, score: 25 },
+      { id: 3, line: 83, at: 5.21, score: 26 },
+      { id: 4, line: 84, at: 5.28, score: 28 },
+      { id: 5, line: 85, at: 5.35, score: 31 },
+      { id: 6, line: 92, at: 5.42, score: 32 },
+      { id: 7, line: 95, at: 5.49, score: 33 },
+      { id: 16, line: 119, at: 5.56, score: 34 },
+      { id: 17, line: 120, at: 5.63, score: 36 },
+      { id: 18, line: 122, at: 5.7, score: 39 },
+      { id: 19, line: 123, at: 5.77, score: 43 },
+      { id: 20, line: 127, at: 5.84, score: 44 },
+      { id: 21, line: 130, at: 5.91, score: 45 },
     ];
     let score = 0;
     for (const step of steps) {
@@ -244,7 +245,7 @@
     caption("before-cap-2", "before-cap-3", 6.0);
 
     // The terminal panel slides up, the command is typed, and the output prints.
-    tl.fromTo("#before-panel", { y: 386 }, { y: 0, duration: 0.3, ease: "power3.out" }, 7.2);
+    tl.fromTo("#before-panel", { y: 414 }, { y: 0, duration: 0.3, ease: "power3.out" }, 7.2);
     blink("before-p1-cur", 7.2, 7.5);
     tl.set("#before-p1-cur", { opacity: 1 }, 7.5);
     const typed = type("before-p1", 7.5, 0.03);

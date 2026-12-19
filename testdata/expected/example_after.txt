@@ -1,18 +1,19 @@
 SCORE  UNIT               CONTAINER       LOCATION
-   10  always_ff p_state  module uart_rx  examples/after/uart_rx.sv:98
-    6  always_ff p_flags  module uart_rx  examples/after/uart_rx.sv:130
-    3  always_ff p_shift  module uart_rx  examples/after/uart_rx.sv:114
-    2  assign last_bit    module uart_rx  examples/after/uart_rx.sv:69
-    2  always_ff p_timer  module uart_rx  examples/after/uart_rx.sv:89
-    1  assign rx_fall     module uart_rx  examples/after/uart_rx.sv:64
-    1  assign start_ok    module uart_rx  examples/after/uart_rx.sv:65
-    1  assign sample      module uart_rx  examples/after/uart_rx.sv:66
-    1  assign stop_end    module uart_rx  examples/after/uart_rx.sv:67
-    1  assign data_end    module uart_rx  examples/after/uart_rx.sv:70
-    1  assign frame_ok    module uart_rx  examples/after/uart_rx.sv:71
+   10  always_ff p_state  module uart_rx  examples/after/uart_rx.sv:100
+    6  always_ff p_flags  module uart_rx  examples/after/uart_rx.sv:132
+    3  always_ff p_shift  module uart_rx  examples/after/uart_rx.sv:116
+    2  assign last_bit    module uart_rx  examples/after/uart_rx.sv:71
+    2  always_ff p_timer  module uart_rx  examples/after/uart_rx.sv:91
+    1  module scope       module uart_rx  examples/after/uart_rx.sv:17
+    1  assign rx_fall     module uart_rx  examples/after/uart_rx.sv:66
+    1  assign start_ok    module uart_rx  examples/after/uart_rx.sv:67
+    1  assign sample      module uart_rx  examples/after/uart_rx.sv:68
+    1  assign stop_end    module uart_rx  examples/after/uart_rx.sv:69
+    1  assign data_end    module uart_rx  examples/after/uart_rx.sv:72
+    1  assign frame_ok    module uart_rx  examples/after/uart_rx.sv:73
 
 TOTAL  UNITS    MAX  CONTAINER       LOCATION
-   29     16     10  module uart_rx  examples/after/uart_rx.sv:17
+   30     16     10  module uart_rx  examples/after/uart_rx.sv:17
 
-1 files, 1 containers, 16 units, score 29, highest unit 10
+1 files, 1 containers, 16 units, score 30, highest unit 10
 0 units over the limit of 15

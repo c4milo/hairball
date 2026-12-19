@@ -2,14 +2,14 @@
 
 hairball is a linter for Verilog and SystemVerilog. It gives each block of code a cognitive complexity score, a number for how hard the block is for a person to follow. It ranks the blocks, and it exits with an error when one of them is over a limit.
 
-https://github.com/user-attachments/assets/e19cbc95-cc5e-4524-a642-8d166eaf8ff6
+https://github.com/user-attachments/assets/4a608fa8-314a-4c25-9122-69aec631a7f7
 
 The demo is a video of 24 seconds with no sound. Pause it at any point to read the code. It runs hairball on the two versions of the [example](#example-clean-up-a-block-that-scores-45) in this repository. The points next to the code are the ones that `hairball --explain` lists for those lines. The same video is in the repository: [docs/demo/hairball.mp4](docs/demo/hairball.mp4).
 
 <details>
 <summary>The video in words</summary>
 
-The video shows the points that hairball gives to the lines of a UART receiver. Each `if` adds 1 point, and each level of nesting adds 1 more. The one large block scores 45, the limit is 15, and hairball reports an error. After a cleanup of the same receiver, each condition has a name, the highest block scores 10 and hairball reports no error. The last frame splits the total of each version in two: 1 point for each condition, and the points for nesting. The total is 45 before, of which 23 points are for nesting, and 29 after, of which 4 points are for nesting.
+The video shows the points that hairball gives to the lines of a UART receiver. Each `if` adds 1 point, and each level of nesting adds 1 more. The one large block scores 45, the limit is 15, and hairball reports an error. After a cleanup of the same receiver, each condition has a name, the highest block scores 10 and hairball reports no error. The last frame splits the total of each version in two: 1 point for each condition, and the points for nesting. The total is 46 before, of which 23 points are for nesting, and 30 after, of which 4 points are for nesting.
 
 </details>
 
@@ -44,22 +44,23 @@ hairball examples/before
 ```
 
 ```text
-SCORE  UNIT       CONTAINER       LOCATION
-   45  always_ff  module uart_rx  examples/before/uart_rx.sv:63
+SCORE  UNIT          CONTAINER       LOCATION
+   45  always_ff     module uart_rx  examples/before/uart_rx.sv:65
+    1  module scope  module uart_rx  examples/before/uart_rx.sv:17
 
 TOTAL  UNITS    MAX  CONTAINER       LOCATION
-   45      3     45  module uart_rx  examples/before/uart_rx.sv:17
+   46      3     45  module uart_rx  examples/before/uart_rx.sv:17
 
-examples/before/uart_rx.sv:63: error: [unit-score] always_ff in module uart_rx scored 45 (max 15)
+examples/before/uart_rx.sv:65: error: [unit-score] always_ff in module uart_rx scored 45 (max 15)
 
-1 files, 1 containers, 3 units, score 45, highest unit 45
+1 files, 1 containers, 3 units, score 46, highest unit 45
 1 units over the limit of 15
 ```
 
 The report has three parts:
 
-1. The first table ranks the blocks, highest score first. `LOCATION` is the file and the line where the block starts.
-2. The second table ranks the modules by the sum of their blocks.
+1. The first table ranks the blocks, highest score first. `LOCATION` is the file and the line where the block starts. The row `module scope` holds what scores outside every block. Here that is 1 point for the `if` that checks the parameter of the module.
+2. The second table ranks the modules by the sum of their rows in the first table.
 3. Each `error:` line names a block that scores more than the limit, which is 15 unless you change it. When there is such a line, hairball exits with status 1.
 
 Then point it at your own code: `hairball path/to/rtl`.
@@ -133,22 +134,23 @@ hairball examples/after
 
 ```text
 SCORE  UNIT               CONTAINER       LOCATION
-   10  always_ff p_state  module uart_rx  examples/after/uart_rx.sv:98
-    6  always_ff p_flags  module uart_rx  examples/after/uart_rx.sv:130
-    3  always_ff p_shift  module uart_rx  examples/after/uart_rx.sv:114
-    2  assign last_bit    module uart_rx  examples/after/uart_rx.sv:69
-    2  always_ff p_timer  module uart_rx  examples/after/uart_rx.sv:89
-    1  assign rx_fall     module uart_rx  examples/after/uart_rx.sv:64
-    1  assign start_ok    module uart_rx  examples/after/uart_rx.sv:65
-    1  assign sample      module uart_rx  examples/after/uart_rx.sv:66
-    1  assign stop_end    module uart_rx  examples/after/uart_rx.sv:67
-    1  assign data_end    module uart_rx  examples/after/uart_rx.sv:70
-    1  assign frame_ok    module uart_rx  examples/after/uart_rx.sv:71
+   10  always_ff p_state  module uart_rx  examples/after/uart_rx.sv:100
+    6  always_ff p_flags  module uart_rx  examples/after/uart_rx.sv:132
+    3  always_ff p_shift  module uart_rx  examples/after/uart_rx.sv:116
+    2  assign last_bit    module uart_rx  examples/after/uart_rx.sv:71
+    2  always_ff p_timer  module uart_rx  examples/after/uart_rx.sv:91
+    1  module scope       module uart_rx  examples/after/uart_rx.sv:17
+    1  assign rx_fall     module uart_rx  examples/after/uart_rx.sv:66
+    1  assign start_ok    module uart_rx  examples/after/uart_rx.sv:67
+    1  assign sample      module uart_rx  examples/after/uart_rx.sv:68
+    1  assign stop_end    module uart_rx  examples/after/uart_rx.sv:69
+    1  assign data_end    module uart_rx  examples/after/uart_rx.sv:72
+    1  assign frame_ok    module uart_rx  examples/after/uart_rx.sv:73
 
 TOTAL  UNITS    MAX  CONTAINER       LOCATION
-   29     16     10  module uart_rx  examples/after/uart_rx.sv:17
+   30     16     10  module uart_rx  examples/after/uart_rx.sv:17
 
-1 files, 1 containers, 16 units, score 29, highest unit 10
+1 files, 1 containers, 16 units, score 30, highest unit 10
 0 units over the limit of 15
 ```
 
@@ -156,11 +158,11 @@ TOTAL  UNITS    MAX  CONTAINER       LOCATION
 |:---------------------------|-------:|------:|
 | Highest unit               |     45 |    10 |
 | Units over the limit of 15 |      1 |     0 |
-| Units that score 1 or more |      1 |    11 |
-| Total of the module        |     45 |    29 |
+| Units that score 1 or more |      2 |    12 |
+| Total of the module        |     46 |    30 |
 | Exit status                |      1 |     0 |
 
-The total is still 29. The receiver does the same work, so its conditions are still in the code. They are now spread over 11 units, and no condition sits more than one level deep. A reader can check each unit alone.
+The total is still 30. The receiver does the same work, so its conditions are still in the code. The 45 points of the one block are now 29 points in 11 units, and no condition sits more than one level deep. A reader can check each unit alone. The check of the parameter is the same in both versions, 1 point at `module scope`.
 
 The cleanup also has a cost that the score does not show: a reader now follows named signals from one unit to the next. [What the score cannot tell you](#what-the-score-cannot-tell-you) has more on that.
 
@@ -278,13 +280,13 @@ hairball --module-threshold 40 examples/before   # also limit the total of each 
 A unit over the limit prints one line in the form a compiler uses for an error, so an editor or a CI log can link to the file and line:
 
 ```text
-examples/before/uart_rx.sv:63: error: [unit-score] always_ff in module uart_rx scored 45 (max 15)
+examples/before/uart_rx.sv:65: error: [unit-score] always_ff in module uart_rx scored 45 (max 15)
 ```
 
 A container over `--module-threshold` prints the same kind of line with `[module-score]`:
 
 ```text
-examples/before/uart_rx.sv:17: error: [module-score] module uart_rx scored 45 (max 40)
+examples/before/uart_rx.sv:17: error: [module-score] module uart_rx scored 46 (max 40)
 ```
 
 | Exit status | Meaning |
@@ -375,13 +377,14 @@ hairball --baseline hairball-baseline.txt rtl
 ```
 
 ```text
-SCORE  UNIT       CONTAINER       LOCATION
-   45  always_ff  module uart_rx  rtl/uart_rx.sv:63
+SCORE  UNIT          CONTAINER       LOCATION
+   45  always_ff     module uart_rx  rtl/uart_rx.sv:65
+    1  module scope  module uart_rx  rtl/uart_rx.sv:17
 
 TOTAL  UNITS    MAX  CONTAINER       LOCATION
-   45      3     45  module uart_rx  rtl/uart_rx.sv:17
+   46      3     45  module uart_rx  rtl/uart_rx.sv:17
 
-1 files, 1 containers, 3 units, score 45, highest unit 45
+1 files, 1 containers, 3 units, score 46, highest unit 45
 1 units over the limit of 15, 1 of them in the baseline
 ```
 
@@ -390,7 +393,7 @@ The report still ranks every unit. The block that scores 45 has no `error:` line
 **A recorded unit that gets worse fails the run.** One more nested `if` in that block takes it to 47:
 
 ```text
-rtl/uart_rx.sv:63: error: [unit-score] always_ff in module uart_rx scored 47 (max 15, the baseline records 45)
+rtl/uart_rx.sv:65: error: [unit-score] always_ff in module uart_rx scored 47 (max 15, the baseline records 45)
 ```
 
 A unit over the limit that the baseline has no line for ends with `(max 15, not in the baseline)`.
@@ -400,7 +403,7 @@ A unit over the limit that the baseline has no line for ends with `(max 15, not 
 ```text
 hairball-baseline.txt:5: error: [baseline] always_ff in module uart_rx of rtl/uart_rx.sv is recorded at 45 and is no longer over the limit
 
-1 files, 1 containers, 16 units, score 29, highest unit 10
+1 files, 1 containers, 16 units, score 30, highest unit 10
 0 units over the limit of 15, 0 of them in the baseline
 1 lines of the baseline are out of date; --write-baseline writes it again
 ```
@@ -454,35 +457,39 @@ hairball --explain examples/before/uart_rx.sv
 ```
 
 ```text
-examples/before/uart_rx.sv  score 45
-  module uart_rx  line 17  score 45
-    always_ff  line 63  score 45  (over the limit of 15)
-      line 64  +0  reset frame
-      line 76  +1  if
-      line 77  +2  if  (nesting 1)
-      line 77  +1  &&
-      line 81  +1  else if
-      line 82  +2  if  (nesting 1)
-      line 83  +3  if  (nesting 2)
-      line 90  +1  else
-      line 93  +1  else
-      line 96  +1  else if
-      line 97  +2  if  (nesting 1)
-      line 99  +3  if  (nesting 2)
-      line 103  +4  if  (nesting 3)
-      line 104  +5  if  (nesting 4)
-      line 108  +1  else
-      line 109  +4  if  (nesting 3)
-      line 114  +1  else
-      line 117  +1  else
-      line 118  +2  if  (nesting 1)
-      line 120  +3  if  (nesting 2)
-      line 121  +4  if  (nesting 3)
-      line 125  +1  else
-      line 128  +1  else
+examples/before/uart_rx.sv  score 46
+  module uart_rx  line 17  score 46
+    module scope  line 17  score 1
+      line 46  +1  generate if
+    always_ff  line 65  score 45  (over the limit of 15)
+      line 66  +0  reset frame
+      line 78  +1  if
+      line 79  +2  if  (nesting 1)
+      line 79  +1  &&
+      line 83  +1  else if
+      line 84  +2  if  (nesting 1)
+      line 85  +3  if  (nesting 2)
+      line 92  +1  else
+      line 95  +1  else
+      line 98  +1  else if
+      line 99  +2  if  (nesting 1)
+      line 101  +3  if  (nesting 2)
+      line 105  +4  if  (nesting 3)
+      line 106  +5  if  (nesting 4)
+      line 110  +1  else
+      line 111  +4  if  (nesting 3)
+      line 116  +1  else
+      line 119  +1  else
+      line 120  +2  if  (nesting 1)
+      line 122  +3  if  (nesting 2)
+      line 123  +4  if  (nesting 3)
+      line 127  +1  else
+      line 130  +1  else
 ```
 
 The line `+0  reset frame` is the reset `if` / `else` around the block. It is free, and the code inside it starts again at nesting 0.
+
+The line `+1  generate if` is the `if` at line 46 that checks the parameter `CLKS_PER_BIT`. It stands outside every block, so its point goes to `module scope`. A tool answers such an `if` when it builds the design, and hairball counts it like any other `if`.
 
 ### Read the report from a script
 

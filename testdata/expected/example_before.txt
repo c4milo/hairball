@@ -1,10 +1,11 @@
-SCORE  UNIT       CONTAINER       LOCATION
-   45  always_ff  module uart_rx  examples/before/uart_rx.sv:63
+SCORE  UNIT          CONTAINER       LOCATION
+   45  always_ff     module uart_rx  examples/before/uart_rx.sv:65
+    1  module scope  module uart_rx  examples/before/uart_rx.sv:17
 
 TOTAL  UNITS    MAX  CONTAINER       LOCATION
-   45      3     45  module uart_rx  examples/before/uart_rx.sv:17
+   46      3     45  module uart_rx  examples/before/uart_rx.sv:17
 
-examples/before/uart_rx.sv:63: error: [unit-score] always_ff in module uart_rx scored 45 (max 15)
+examples/before/uart_rx.sv:65: error: [unit-score] always_ff in module uart_rx scored 45 (max 15)
 
-1 files, 1 containers, 3 units, score 45, highest unit 45
+1 files, 1 containers, 3 units, score 46, highest unit 45
 1 units over the limit of 15

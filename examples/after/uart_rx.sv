@@ -44,7 +44,9 @@ module uart_rx #(
   logic             rx_prev;
 
   // The receiver needs a few clock cycles in each bit to find the middle of the bit.
-  initial assert (CLKS_PER_BIT >= 4) else $fatal(1, "CLKS_PER_BIT must be 4 or more");
+  if (CLKS_PER_BIT < 4) begin : g_clks_per_bit
+    $error("CLKS_PER_BIT must be 4 or more");
+  end
 
   // Where the bit timer stands.
   logic half_bit;
