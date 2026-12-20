@@ -240,8 +240,9 @@ pub fn write(
             .results = results,
         }},
     };
-    // One line, with no blank between its tokens.
-    try encode.write(Log, writer, arena, &log, .{ .framing = .text, .whitespace = .minified, .null_members = .omitted });
+    // A line for each member and each element, as the JSON report has, so that a change to
+    // a stored report reads as the lines that changed.
+    try encode.write(Log, writer, arena, &log, .{ .framing = .text, .whitespace = .indent_2, .null_members = .omitted });
 }
 
 fn result_of(arena: Allocator, finding: *const findings.Finding) Allocator.Error!Result {

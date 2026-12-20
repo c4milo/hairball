@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Tests of the SARIF report over scores written by hand, so that they do not need the
-//! parser. The report is one line, and each test states the parts of it that it checks.
+//! parser. The report has a line for each member and each element, two blanks a level, and
+//! each test states the parts of it that it checks.
 const std = @import("std");
 const score = @import("score");
 const baseline = @import("baseline");
@@ -32,7 +33,30 @@ const files = [_]score.FileScore{
 
 /// The start of each report: the schema, the version and the tool.
 const head =
-    \\{"$schema":"https://json.schemastore.org/sarif-2.1.0.json","version":"2.1.0","runs":[{"tool":{"driver":{"name":"hairball","version":"1.2.3","informationUri":"https://github.com/c4milo/hairball","rules":[{"id":"unit-score","name":"UnitScore",
+    \\{
+    \\  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+    \\  "version": "2.1.0",
+    \\  "runs": [
+    \\    {
+    \\      "tool": {
+    \\        "driver": {
+    \\          "name": "hairball",
+    \\          "version": "1.2.3",
+    \\          "informationUri": "https://github.com/c4milo/hairball",
+    \\          "rules": [
+    \\            {
+    \\              "id": "unit-score",
+    \\              "name": "UnitScore",
+    \\
+;
+
+/// The end of a report with no result.
+const no_result =
+    \\      "results": []
+    \\    }
+    \\  ]
+    \\}
+    \\
 ;
 
 fn sarif(arena: std.mem.Allocator, scored: []const score.FileScore, options: report.Options) ![]const u8 {
@@ -50,15 +74,14 @@ test "a run with no finding has the rules and no result" {
     defer arena_state.deinit();
     const text = try sarif(arena_state.allocator(), &files, .{ .unit_limit = 3, .container_limit = 4 });
     try testing.expect(std.mem.startsWith(u8, text, head));
-    try testing.expect(std.mem.endsWith(u8, text, "}]}},\"results\":[]}]}\n"));
-    try testing.expectEqual(@as(usize, 1), count(text, "\n"));
+    try testing.expect(std.mem.endsWith(u8, text, no_result));
     // Each rule has what GitHub needs of it.
     for ([_][]const u8{ "unit-score", "module-score", "baseline", "not-parsed" }) |id| {
-        try testing.expectEqual(@as(usize, 1), count(text, try std.fmt.allocPrint(arena_state.allocator(), "{{\"id\":\"{s}\",", .{id})));
+        try testing.expectEqual(@as(usize, 1), count(text, try std.fmt.allocPrint(arena_state.allocator(), "\"id\": \"{s}\",", .{id})));
     }
     for ([_][]const u8{
-        "\"shortDescription\":{\"text\":\"", "\"fullDescription\":{\"text\":\"", "\"help\":{\"text\":\"",
-        "\",\"markdown\":\"",                "\\n\\nRead more: [",               "\"helpUri\":\"https://github.com/c4milo/hairball#",
+        "\"shortDescription\": {\n", "\"fullDescription\": {\n", "\"help\": {\n",
+        "\"markdown\": \"",          "\\n\\nRead more: [",       "\"helpUri\": \"https://github.com/c4milo/hairball#",
     }) |key| {
         try testing.expectEqual(@as(usize, 4), count(text, key));
     }
@@ -70,14 +93,66 @@ test "a unit over the limit is a result with its line, its increments and links 
     defer arena_state.deinit();
     const text = try sarif(arena_state.allocator(), &files, .{ .unit_limit = 2 });
     try testing.expect(std.mem.endsWith(u8, text,
-        \\"results":[{"ruleId":"unit-score","ruleIndex":0,"level":"error","message":{"text":"always_comb p_decode in module decoder scored 3 (max 2). The largest points: [+2 case (nesting 1) on line 5](2), [+1 if on line 4](1)."},
-    ++
-        \\"locations":[{"physicalLocation":{"artifactLocation":{"uri":"rtl/the%20decoder.sv"},"region":{"startLine":3,"endLine":3}}}],
-    ++
-        \\"relatedLocations":[{"id":1,"physicalLocation":{"artifactLocation":{"uri":"rtl/the%20decoder.sv"},"region":{"startLine":4,"endLine":4}},"message":{"text":"+1 if"}},
-    ++
-        \\{"id":2,"physicalLocation":{"artifactLocation":{"uri":"rtl/the%20decoder.sv"},"region":{"startLine":5,"endLine":5}},"message":{"text":"+2 case (nesting 1)"}}]}]}]}
-    ++ "\n"));
+        \\      "results": [
+        \\        {
+        \\          "ruleId": "unit-score",
+        \\          "ruleIndex": 0,
+        \\          "level": "error",
+        \\          "message": {
+        \\            "text": "always_comb p_decode in module decoder scored 3 (max 2). The largest points: [+2 case (nesting 1) on line 5](2), [+1 if on line 4](1)."
+        \\          },
+        \\          "locations": [
+        \\            {
+        \\              "physicalLocation": {
+        \\                "artifactLocation": {
+        \\                  "uri": "rtl/the%20decoder.sv"
+        \\                },
+        \\                "region": {
+        \\                  "startLine": 3,
+        \\                  "endLine": 3
+        \\                }
+        \\              }
+        \\            }
+        \\          ],
+        \\          "relatedLocations": [
+        \\            {
+        \\              "id": 1,
+        \\              "physicalLocation": {
+        \\                "artifactLocation": {
+        \\                  "uri": "rtl/the%20decoder.sv"
+        \\                },
+        \\                "region": {
+        \\                  "startLine": 4,
+        \\                  "endLine": 4
+        \\                }
+        \\              },
+        \\              "message": {
+        \\                "text": "+1 if"
+        \\              }
+        \\            },
+        \\            {
+        \\              "id": 2,
+        \\              "physicalLocation": {
+        \\                "artifactLocation": {
+        \\                  "uri": "rtl/the%20decoder.sv"
+        \\                },
+        \\                "region": {
+        \\                  "startLine": 5,
+        \\                  "endLine": 5
+        \\                }
+        \\              },
+        \\              "message": {
+        \\                "text": "+2 case (nesting 1)"
+        \\              }
+        \\            }
+        \\          ]
+        \\        }
+        \\      ]
+        \\    }
+        \\  ]
+        \\}
+        \\
+    ));
 }
 
 test "a container over the limit is a result of the rule module-score" {
@@ -85,10 +160,35 @@ test "a container over the limit is a result of the rule module-score" {
     defer arena_state.deinit();
     const text = try sarif(arena_state.allocator(), &files, .{ .container_limit = 3 });
     try testing.expect(std.mem.endsWith(u8, text,
-        \\"results":[{"ruleId":"module-score","ruleIndex":1,"level":"error","message":{"text":"module decoder scored 4 (max 3)."},
-    ++
-        \\"locations":[{"physicalLocation":{"artifactLocation":{"uri":"rtl/the%20decoder.sv"},"region":{"startLine":1,"endLine":1}}}],"relatedLocations":[]}]}]}
-    ++ "\n"));
+        \\      "results": [
+        \\        {
+        \\          "ruleId": "module-score",
+        \\          "ruleIndex": 1,
+        \\          "level": "error",
+        \\          "message": {
+        \\            "text": "module decoder scored 4 (max 3)."
+        \\          },
+        \\          "locations": [
+        \\            {
+        \\              "physicalLocation": {
+        \\                "artifactLocation": {
+        \\                  "uri": "rtl/the%20decoder.sv"
+        \\                },
+        \\                "region": {
+        \\                  "startLine": 1,
+        \\                  "endLine": 1
+        \\                }
+        \\              }
+        \\            }
+        \\          ],
+        \\          "relatedLocations": []
+        \\        }
+        \\      ]
+        \\    }
+        \\  ]
+        \\}
+        \\
+    ));
 }
 
 fn decoder_entry(kind: score.UnitKind, name: []const u8, value: u32, line: u32) baseline.Entry {
@@ -119,14 +219,57 @@ test "a score that the baseline covers is no result, and each stale line is one"
     const text = try sarif(arena, &files, .{ .unit_limit = 0, .baseline = &comparison });
     try testing.expectEqual(@as(usize, 0), count(text, "\"ruleId\":\"unit-score\""));
     try testing.expect(std.mem.endsWith(u8, text,
-        \\"results":[{"ruleId":"baseline","ruleIndex":2,"level":"error","message":{"text":"module scope in module decoder scored 1, and the baseline records 2."},
-    ++
-        \\"locations":[{"physicalLocation":{"artifactLocation":{"uri":"rtl/the%20decoder.sv"},"region":{"startLine":1,"endLine":1}}}],"relatedLocations":[]},
-    ++
-        \\{"ruleId":"baseline","ruleIndex":2,"level":"error","message":{"text":"task send in module decoder of decoder.sv is recorded at 4 and is no longer over the limit."},
-    ++
-        \\"locations":[{"physicalLocation":{"artifactLocation":{"uri":"ci/base.txt"},"region":{"startLine":7,"endLine":7}}}],"relatedLocations":[]}]}]}
-    ++ "\n"));
+        \\      "results": [
+        \\        {
+        \\          "ruleId": "baseline",
+        \\          "ruleIndex": 2,
+        \\          "level": "error",
+        \\          "message": {
+        \\            "text": "module scope in module decoder scored 1, and the baseline records 2."
+        \\          },
+        \\          "locations": [
+        \\            {
+        \\              "physicalLocation": {
+        \\                "artifactLocation": {
+        \\                  "uri": "rtl/the%20decoder.sv"
+        \\                },
+        \\                "region": {
+        \\                  "startLine": 1,
+        \\                  "endLine": 1
+        \\                }
+        \\              }
+        \\            }
+        \\          ],
+        \\          "relatedLocations": []
+        \\        },
+        \\        {
+        \\          "ruleId": "baseline",
+        \\          "ruleIndex": 2,
+        \\          "level": "error",
+        \\          "message": {
+        \\            "text": "task send in module decoder of decoder.sv is recorded at 4 and is no longer over the limit."
+        \\          },
+        \\          "locations": [
+        \\            {
+        \\              "physicalLocation": {
+        \\                "artifactLocation": {
+        \\                  "uri": "ci/base.txt"
+        \\                },
+        \\                "region": {
+        \\                  "startLine": 7,
+        \\                  "endLine": 7
+        \\                }
+        \\              }
+        \\            }
+        \\          ],
+        \\          "relatedLocations": []
+        \\        }
+        \\      ]
+        \\    }
+        \\  ]
+        \\}
+        \\
+    ));
 }
 
 test "a region that was not parsed is a warning over its lines" {
@@ -140,14 +283,57 @@ test "a region that was not parsed is a warning over its lines" {
     }};
     const text = try sarif(arena_state.allocator(), &broken, .{ .unit_limit = 15 });
     try testing.expect(std.mem.endsWith(u8, text,
-        \\"results":[{"ruleId":"not-parsed","ruleIndex":3,"level":"warning","message":{"text":"line 7 was not parsed and has no score."},
-    ++
-        \\"locations":[{"physicalLocation":{"artifactLocation":{"uri":"file:///work/rtl/top.v"},"region":{"startLine":7,"endLine":7}}}],"relatedLocations":[]},
-    ++
-        \\{"ruleId":"not-parsed","ruleIndex":3,"level":"warning","message":{"text":"lines 40 to 42 were not parsed and have no score."},
-    ++
-        \\"locations":[{"physicalLocation":{"artifactLocation":{"uri":"file:///work/rtl/top.v"},"region":{"startLine":40,"endLine":42}}}],"relatedLocations":[]}]}]}
-    ++ "\n"));
+        \\      "results": [
+        \\        {
+        \\          "ruleId": "not-parsed",
+        \\          "ruleIndex": 3,
+        \\          "level": "warning",
+        \\          "message": {
+        \\            "text": "line 7 was not parsed and has no score."
+        \\          },
+        \\          "locations": [
+        \\            {
+        \\              "physicalLocation": {
+        \\                "artifactLocation": {
+        \\                  "uri": "file:///work/rtl/top.v"
+        \\                },
+        \\                "region": {
+        \\                  "startLine": 7,
+        \\                  "endLine": 7
+        \\                }
+        \\              }
+        \\            }
+        \\          ],
+        \\          "relatedLocations": []
+        \\        },
+        \\        {
+        \\          "ruleId": "not-parsed",
+        \\          "ruleIndex": 3,
+        \\          "level": "warning",
+        \\          "message": {
+        \\            "text": "lines 40 to 42 were not parsed and have no score."
+        \\          },
+        \\          "locations": [
+        \\            {
+        \\              "physicalLocation": {
+        \\                "artifactLocation": {
+        \\                  "uri": "file:///work/rtl/top.v"
+        \\                },
+        \\                "region": {
+        \\                  "startLine": 40,
+        \\                  "endLine": 42
+        \\                }
+        \\              }
+        \\            }
+        \\          ],
+        \\          "relatedLocations": []
+        \\        }
+        \\      ]
+        \\    }
+        \\  ]
+        \\}
+        \\
+    ));
 }
 
 /// The report of one task `send` of a module `top`, with `increments` and a limit of 0.
@@ -168,7 +354,7 @@ test "a name that is not UTF-8 still gives a JSON text" {
     const text = try sarif_of_task(arena_state.allocator(), "se\xffnd", &.{
         .{ .line = 3, .cost = 1, .nesting = 0, .what = "if" },
     });
-    try testing.expect(std.mem.indexOf(u8, text, "{\"text\":\"task se\u{fffd}nd in module top scored 1 (max 0). The largest points: ") != null);
+    try testing.expect(std.mem.indexOf(u8, text, "\"text\": \"task se\u{fffd}nd in module top scored 1 (max 0). The largest points: ") != null);
 }
 
 test "the message links the five largest increments, the largest first" {
@@ -187,11 +373,12 @@ test "the message links the five largest increments, the largest first" {
         .{ .line = 9, .cost = 2, .nesting = 1, .what = "while" },
     });
     try testing.expect(std.mem.indexOf(u8, text,
-        \\"message":{"text":"task send in module top scored 16 (max 0). The largest points: [+4 if (nesting 3) on line 8](7), [+3 if (nesting 2) on line 4](3), [+3 case (nesting 2) on line 6](5), [+2 for (nesting 1) on line 5](4), [+2 while (nesting 1) on line 9](8)."},
+        \\"text": "task send in module top scored 16 (max 0). The largest points: [+4 if (nesting 3) on line 8](7), [+3 if (nesting 2) on line 4](3), [+3 case (nesting 2) on line 6](5), [+2 for (nesting 1) on line 5](4), [+2 while (nesting 1) on line 9](8)."
     ) != null);
-    // Each increment is still a related location, with or without a link.
-    try testing.expectEqual(@as(usize, 8), count(text, ",\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"top.sv\"},\"region\":{\"startLine\":"));
-    try testing.expect(std.mem.indexOf(u8, text, "{\"id\":8,\"physicalLocation\"") != null);
+    // Each increment is still a related location, with or without a link: the file is named
+    // once for the result and once for each of the 8.
+    try testing.expectEqual(@as(usize, 9), count(text, "\"uri\": \"top.sv\"\n"));
+    try testing.expect(std.mem.indexOf(u8, text, "\"id\": 8,\n") != null);
 }
 
 test "an increment that adds nothing has no link, and the text of a link is escaped" {
@@ -204,6 +391,6 @@ test "an increment that adds nothing has no link, and the text of a link is esca
         .{ .line = 3, .cost = 1, .nesting = 0, .what = "a[1]\\b" },
     });
     try testing.expect(std.mem.indexOf(u8, text,
-        \\"message":{"text":"task send in module top scored 1 (max 0). The largest points: [+1 a\\[1\\]\\\\b on line 3](2)."},
+        \\"text": "task send in module top scored 1 (max 0). The largest points: [+1 a\\[1\\]\\\\b on line 3](2)."
     ) != null);
 }

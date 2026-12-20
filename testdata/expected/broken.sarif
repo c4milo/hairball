@@ -1,1 +1,143 @@
-{"$schema":"https://json.schemastore.org/sarif-2.1.0.json","version":"2.1.0","runs":[{"tool":{"driver":{"name":"hairball","version":"0.3.0","informationUri":"https://github.com/c4milo/hairball","rules":[{"id":"unit-score","name":"UnitScore","shortDescription":{"text":"A unit scores more than the limit."},"fullDescription":{"text":"The score of a unit counts what a reader has to hold in mind to follow it: each branch, each loop and each run of logical operators, and more for each level of nesting. A unit is an always block, an initial block, a function, a task, a continuous assignment or a constraint. This one scores more than the limit that --threshold sets, or than the default limit."},"help":{"text":"Give the conditions of the unit names, flatten the branches that nest, or split the unit. Run hairball with --explain to list each point of the score with its line. To accept the score that the unit has today, record it in a baseline with --write-baseline.","markdown":"Give the conditions of the unit names, flatten the branches that nest, or split the unit. Run hairball with --explain to list each point of the score with its line. To accept the score that the unit has today, record it in a baseline with --write-baseline.\n\nRead more: [What the score means](https://github.com/c4milo/hairball#what-the-score-means)"},"helpUri":"https://github.com/c4milo/hairball#what-the-score-means","defaultConfiguration":{"level":"error"},"properties":{"tags":["maintainability","readability"],"precision":"very-high","problem.severity":"error"}},{"id":"module-score","name":"ModuleScore","shortDescription":{"text":"The total of a container is over the limit."},"fullDescription":{"text":"The total of a container is the sum of the scores of its units. A container is a module, an interface, a program, a package, a class or a checker. This one has a total over the limit that --module-threshold sets."},"help":{"text":"Lower the scores of its units, or split the container. To accept the total that it has today, record it in a baseline with --write-baseline.","markdown":"Lower the scores of its units, or split the container. To accept the total that it has today, record it in a baseline with --write-baseline.\n\nRead more: [Set the limit](https://github.com/c4milo/hairball#set-the-limit)"},"helpUri":"https://github.com/c4milo/hairball#set-the-limit","defaultConfiguration":{"level":"error"},"properties":{"tags":["maintainability","readability"],"precision":"very-high","problem.severity":"error"}},{"id":"baseline","name":"Baseline","shortDescription":{"text":"A line of the baseline is out of date."},"fullDescription":{"text":"The baseline records a score that the code no longer has. The unit or the container scores less than the line says, or nothing over the limit is left for the line."},"help":{"text":"Write the baseline again with --write-baseline. It then holds the scores of today, and a later change cannot bring the old score back.","markdown":"Write the baseline again with --write-baseline. It then holds the scores of today, and a later change cannot bring the old score back.\n\nRead more: [Start with a baseline](https://github.com/c4milo/hairball#start-with-a-baseline)"},"helpUri":"https://github.com/c4milo/hairball#start-with-a-baseline","defaultConfiguration":{"level":"error"},"properties":{"tags":["maintainability"],"precision":"very-high","problem.severity":"error"}},{"id":"not-parsed","name":"NotParsed","shortDescription":{"text":"Part of a file was not parsed."},"fullDescription":{"text":"The parser could not read these lines, so nothing in them has a score. The rest of the file is scored. The usual cause is a macro or a compiler directive that breaks the syntax of the file, since hairball does not run the preprocessor."},"help":{"text":"Check that the lines are valid Verilog or SystemVerilog. Where a macro is the cause, the lines stay with no score. With --strict, a file with such lines gives the exit status 2.","markdown":"Check that the lines are valid Verilog or SystemVerilog. Where a macro is the cause, the lines stay with no score. With --strict, a file with such lines gives the exit status 2.\n\nRead more: [What the score cannot tell you](https://github.com/c4milo/hairball#what-the-score-cannot-tell-you)"},"helpUri":"https://github.com/c4milo/hairball#what-the-score-cannot-tell-you","defaultConfiguration":{"level":"warning"},"properties":{"tags":["maintainability"],"precision":"very-high","problem.severity":"warning"}}]}},"results":[{"ruleId":"not-parsed","ruleIndex":3,"level":"warning","message":{"text":"line 15 was not parsed and has no score."},"locations":[{"physicalLocation":{"artifactLocation":{"uri":"testdata/broken/unparsed_region.sv"},"region":{"startLine":15,"endLine":15}}}],"relatedLocations":[]}]}]}
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "hairball",
+          "version": "0.3.0",
+          "informationUri": "https://github.com/c4milo/hairball",
+          "rules": [
+            {
+              "id": "unit-score",
+              "name": "UnitScore",
+              "shortDescription": {
+                "text": "A unit scores more than the limit."
+              },
+              "fullDescription": {
+                "text": "The score of a unit counts what a reader has to hold in mind to follow it: each branch, each loop and each run of logical operators, and more for each level of nesting. A unit is an always block, an initial block, a function, a task, a continuous assignment or a constraint. This one scores more than the limit that --threshold sets, or than the default limit."
+              },
+              "help": {
+                "text": "Give the conditions of the unit names, flatten the branches that nest, or split the unit. Run hairball with --explain to list each point of the score with its line. To accept the score that the unit has today, record it in a baseline with --write-baseline.",
+                "markdown": "Give the conditions of the unit names, flatten the branches that nest, or split the unit. Run hairball with --explain to list each point of the score with its line. To accept the score that the unit has today, record it in a baseline with --write-baseline.\n\nRead more: [What the score means](https://github.com/c4milo/hairball#what-the-score-means)"
+              },
+              "helpUri": "https://github.com/c4milo/hairball#what-the-score-means",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "maintainability",
+                  "readability"
+                ],
+                "precision": "very-high",
+                "problem.severity": "error"
+              }
+            },
+            {
+              "id": "module-score",
+              "name": "ModuleScore",
+              "shortDescription": {
+                "text": "The total of a container is over the limit."
+              },
+              "fullDescription": {
+                "text": "The total of a container is the sum of the scores of its units. A container is a module, an interface, a program, a package, a class or a checker. This one has a total over the limit that --module-threshold sets."
+              },
+              "help": {
+                "text": "Lower the scores of its units, or split the container. To accept the total that it has today, record it in a baseline with --write-baseline.",
+                "markdown": "Lower the scores of its units, or split the container. To accept the total that it has today, record it in a baseline with --write-baseline.\n\nRead more: [Set the limit](https://github.com/c4milo/hairball#set-the-limit)"
+              },
+              "helpUri": "https://github.com/c4milo/hairball#set-the-limit",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "maintainability",
+                  "readability"
+                ],
+                "precision": "very-high",
+                "problem.severity": "error"
+              }
+            },
+            {
+              "id": "baseline",
+              "name": "Baseline",
+              "shortDescription": {
+                "text": "A line of the baseline is out of date."
+              },
+              "fullDescription": {
+                "text": "The baseline records a score that the code no longer has. The unit or the container scores less than the line says, or nothing over the limit is left for the line."
+              },
+              "help": {
+                "text": "Write the baseline again with --write-baseline. It then holds the scores of today, and a later change cannot bring the old score back.",
+                "markdown": "Write the baseline again with --write-baseline. It then holds the scores of today, and a later change cannot bring the old score back.\n\nRead more: [Start with a baseline](https://github.com/c4milo/hairball#start-with-a-baseline)"
+              },
+              "helpUri": "https://github.com/c4milo/hairball#start-with-a-baseline",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "maintainability"
+                ],
+                "precision": "very-high",
+                "problem.severity": "error"
+              }
+            },
+            {
+              "id": "not-parsed",
+              "name": "NotParsed",
+              "shortDescription": {
+                "text": "Part of a file was not parsed."
+              },
+              "fullDescription": {
+                "text": "The parser could not read these lines, so nothing in them has a score. The rest of the file is scored. The usual cause is a macro or a compiler directive that breaks the syntax of the file, since hairball does not run the preprocessor."
+              },
+              "help": {
+                "text": "Check that the lines are valid Verilog or SystemVerilog. Where a macro is the cause, the lines stay with no score. With --strict, a file with such lines gives the exit status 2.",
+                "markdown": "Check that the lines are valid Verilog or SystemVerilog. Where a macro is the cause, the lines stay with no score. With --strict, a file with such lines gives the exit status 2.\n\nRead more: [What the score cannot tell you](https://github.com/c4milo/hairball#what-the-score-cannot-tell-you)"
+              },
+              "helpUri": "https://github.com/c4milo/hairball#what-the-score-cannot-tell-you",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "maintainability"
+                ],
+                "precision": "very-high",
+                "problem.severity": "warning"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "not-parsed",
+          "ruleIndex": 3,
+          "level": "warning",
+          "message": {
+            "text": "line 15 was not parsed and has no score."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "testdata/broken/unparsed_region.sv"
+                },
+                "region": {
+                  "startLine": 15,
+                  "endLine": 15
+                }
+              }
+            }
+          ],
+          "relatedLocations": []
+        }
+      ]
+    }
+  ]
+}

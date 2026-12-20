@@ -599,7 +599,7 @@ hairball --json testdata/snippets/01_mux_assign.sv
 hairball --sarif examples/before > hairball.sarif
 ```
 
-The report is one line of JSON. It holds four rules, and one result for each finding:
+The report is JSON with a line for each member, as `--json` writes it. It holds four rules, and one result for each finding:
 
 | Rule | A result is | Level |
 |:---|:---|:---|
@@ -615,7 +615,7 @@ The report is one line of JSON. It holds four rules, and one result for each fin
 - A path is written as it was given, as a URI. Run hairball from the root of the repository, so that GitHub finds the files.
 
 <details>
-<summary>The result for the example, indented here, with the first 2 of its 23 increments</summary>
+<summary>The result for the example, with the first 2 of its 23 increments</summary>
 
 ```json
 {

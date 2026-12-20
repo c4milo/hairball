@@ -53,7 +53,7 @@ test "a run with no finding gives status 0 and a report with no result" {
     try testing.expectEqualStrings("", sarif.err);
     try testing.expectEqual(@as(usize, 0), (try member_strings(arena, sarif.out, "ruleId")).len);
     try testing.expectEqual(@as(usize, 4), (try member_strings(arena, sarif.out, "id")).len);
-    try testing.expect(std.mem.endsWith(u8, sarif.out, "\"results\":[]}]}\n"));
+    try testing.expect(std.mem.endsWith(u8, sarif.out, "      \"results\": []\n    }\n  ]\n}\n"));
 }
 
 /// The text of the heading that the line `line` of a markdown file is.
