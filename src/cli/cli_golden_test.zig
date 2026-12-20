@@ -122,6 +122,19 @@ const goldens = [_]Golden{
         .file = "baseline_same.txt",
         .arguments = &.{ "--threshold", "2", "--module-threshold", "10", "--baseline", baseline_same, baseline_rtl },
     },
+    // The SARIF report: a unit over the limit with its increments, then the three rules of
+    // a run with an older baseline, then a region that was not parsed.
+    .{
+        .file = "example_before.sarif",
+        .arguments = &.{ "--sarif", example_before },
+        .status = cli.constants.exit_over_limit,
+    },
+    .{
+        .file = "baseline.sarif",
+        .arguments = &.{ "--sarif", "--threshold", "2", "--module-threshold", "10", "--baseline", baseline_older, baseline_rtl },
+        .status = cli.constants.exit_over_limit,
+    },
+    .{ .file = "broken.sarif", .arguments = &.{ "--sarif", broken_file } },
 };
 
 fn expect_golden(arena: Allocator, file: []const u8, actual: []const u8) !void {

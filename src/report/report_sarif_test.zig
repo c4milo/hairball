@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: Apache-2.0
+
+//! Tests of the SARIF report over scores written by hand, so that they do not need the
+//! parser. The report is one line, and each test states the parts of it that it checks.
+const std = @import("std");
+const score = @import("score");
+const baseline = @import("baseline");
+const report = @import("report.zig");
+
+const testing = std.testing;
+
+const decoder_increments = [_]score.Increment{
+    .{ .line = 4, .cost = 1, .nesting = 0, .what = "if" },
+    .{ .line = 5, .cost = 2, .nesting = 1, .what = "case" },
+};
+
+const decoder_units = [_]score.Unit{
+    .{ .kind = .always_comb, .name = "p_decode", .line = 3, .score = 3, .increments = &decoder_increments },
+    .{ .kind = .assign, .name = "ready", .line = 9, .score = 0, .increments = &.{} },
+    .{ .kind = .scope, .name = "", .line = 1, .score = 1, .increments = &.{
+        .{ .line = 11, .cost = 1, .nesting = 0, .what = "generate if" },
+    } },
+};
+
+const decoder_containers = [_]score.Container{
+    .{ .kind = .module, .name = "decoder", .line = 1, .score = 4, .max_unit = 3, .units = &decoder_units },
+};
+
+const files = [_]score.FileScore{
+    .{ .path = "./rtl/the decoder.sv", .score = 4, .containers = &decoder_containers, .unparsed = &.{} },
+};
+
+/// The start of each report: the schema, the version and the tool.
+const head =
+    \\{"$schema":"https://json.schemastore.org/sarif-2.1.0.json","version":"2.1.0","runs":[{"tool":{"driver":{"name":"hairball","version":"1.2.3","informationUri":"https://github.com/c4milo/hairball","rules":[{"id":"unit-score","name":"UnitScore",
+;
+
+fn sarif(arena: std.mem.Allocator, scored: []const score.FileScore, options: report.Options) ![]const u8 {
+    var output: std.Io.Writer.Allocating = .init(arena);
+    try report.write_sarif(&output.writer, arena, scored, options, "1.2.3");
+    return output.written();
+}
+
+fn count(text: []const u8, part: []const u8) usize {
+    return std.mem.count(u8, text, part);
+}
+
+test "a run with no finding has the rules and no result" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const text = try sarif(arena_state.allocator(), &files, .{ .unit_limit = 3, .container_limit = 4 });
+    try testing.expect(std.mem.startsWith(u8, text, head));
+    try testing.expect(std.mem.endsWith(u8, text, "}]}},\"results\":[]}]}\n"));
+    try testing.expectEqual(@as(usize, 1), count(text, "\n"));
+    // Each rule has what GitHub needs of it.
+    for ([_][]const u8{ "unit-score", "module-score", "baseline", "not-parsed" }) |id| {
+        try testing.expectEqual(@as(usize, 1), count(text, try std.fmt.allocPrint(arena_state.allocator(), "{{\"id\":\"{s}\",", .{id})));
+    }
+    for ([_][]const u8{ "\"shortDescription\":{\"text\":\"", "\"fullDescription\":{\"text\":\"", "\"help\":{\"text\":\"", "\"helpUri\":\"https://github.com/c4milo/hairball#" }) |key| {
+        try testing.expectEqual(@as(usize, 4), count(text, key));
+    }
+    try testing.expectEqual(@as(usize, 0), count(text, "null"));
+}
+
+test "a unit over the limit is a result with its line and its increments" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const text = try sarif(arena_state.allocator(), &files, .{ .unit_limit = 2 });
+    try testing.expect(std.mem.endsWith(u8, text,
+        \\"results":[{"ruleId":"unit-score","ruleIndex":0,"level":"error","message":{"text":"always_comb p_decode in module decoder scored 3 (max 2)."},
+    ++
+        \\"locations":[{"physicalLocation":{"artifactLocation":{"uri":"rtl/the%20decoder.sv"},"region":{"startLine":3,"endLine":3}}}],
+    ++
+        \\"relatedLocations":[{"id":1,"physicalLocation":{"artifactLocation":{"uri":"rtl/the%20decoder.sv"},"region":{"startLine":4,"endLine":4}},"message":{"text":"+1 if"}},
+    ++
+        \\{"id":2,"physicalLocation":{"artifactLocation":{"uri":"rtl/the%20decoder.sv"},"region":{"startLine":5,"endLine":5}},"message":{"text":"+2 case (nesting 1)"}}]}]}]}
+    ++ "\n"));
+}
+
+test "a container over the limit is a result of the rule module-score" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const text = try sarif(arena_state.allocator(), &files, .{ .container_limit = 3 });
+    try testing.expect(std.mem.endsWith(u8, text,
+        \\"results":[{"ruleId":"module-score","ruleIndex":1,"level":"error","message":{"text":"module decoder scored 4 (max 3)."},
+    ++
+        \\"locations":[{"physicalLocation":{"artifactLocation":{"uri":"rtl/the%20decoder.sv"},"region":{"startLine":1,"endLine":1}}}],"relatedLocations":[]}]}]}
+    ++ "\n"));
+}
+
+fn decoder_entry(kind: score.UnitKind, name: []const u8, value: u32, line: u32) baseline.Entry {
+    return .{
+        .path = "decoder.sv",
+        .container_kind = .module,
+        .container_name = "decoder",
+        .unit_kind = kind,
+        .unit_name = name,
+        .score = value,
+        .line = line,
+    };
+}
+
+test "a score that the baseline covers is no result, and each stale line is one" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    // With a limit of 0, p_decode (3) and the scope (1) are over it. The baseline has
+    // p_decode as it is, the scope at 2, and a task that is gone.
+    const items = try baseline.current(arena, &files, &.{"decoder.sv"}, .{ .unit = 0 });
+    var comparison = try baseline.compare(arena, &.{
+        decoder_entry(.always_comb, "p_decode", 3, 5),
+        decoder_entry(.scope, "", 2, 6),
+        decoder_entry(.task, "send", 4, 7),
+    }, items);
+    comparison.file = "ci/base.txt";
+    const text = try sarif(arena, &files, .{ .unit_limit = 0, .baseline = &comparison });
+    try testing.expectEqual(@as(usize, 0), count(text, "\"ruleId\":\"unit-score\""));
+    try testing.expect(std.mem.endsWith(u8, text,
+        \\"results":[{"ruleId":"baseline","ruleIndex":2,"level":"error","message":{"text":"module scope in module decoder scored 1, and the baseline records 2."},
+    ++
+        \\"locations":[{"physicalLocation":{"artifactLocation":{"uri":"rtl/the%20decoder.sv"},"region":{"startLine":1,"endLine":1}}}],"relatedLocations":[]},
+    ++
+        \\{"ruleId":"baseline","ruleIndex":2,"level":"error","message":{"text":"task send in module decoder of decoder.sv is recorded at 4 and is no longer over the limit."},
+    ++
+        \\"locations":[{"physicalLocation":{"artifactLocation":{"uri":"ci/base.txt"},"region":{"startLine":7,"endLine":7}}}],"relatedLocations":[]}]}]}
+    ++ "\n"));
+}
+
+test "a region that was not parsed is a warning over its lines" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const broken = [_]score.FileScore{.{
+        .path = "/work/rtl/top.v",
+        .score = 0,
+        .containers = &.{},
+        .unparsed = &.{ .{ .first = 7, .last = 7 }, .{ .first = 40, .last = 42 } },
+    }};
+    const text = try sarif(arena_state.allocator(), &broken, .{ .unit_limit = 15 });
+    try testing.expect(std.mem.endsWith(u8, text,
+        \\"results":[{"ruleId":"not-parsed","ruleIndex":3,"level":"warning","message":{"text":"line 7 was not parsed and has no score."},
+    ++
+        \\"locations":[{"physicalLocation":{"artifactLocation":{"uri":"file:///work/rtl/top.v"},"region":{"startLine":7,"endLine":7}}}],"relatedLocations":[]},
+    ++
+        \\{"ruleId":"not-parsed","ruleIndex":3,"level":"warning","message":{"text":"lines 40 to 42 were not parsed and have no score."},
+    ++
+        \\"locations":[{"physicalLocation":{"artifactLocation":{"uri":"file:///work/rtl/top.v"},"region":{"startLine":40,"endLine":42}}}],"relatedLocations":[]}]}]}
+    ++ "\n"));
+}
+
+test "a name that is not UTF-8 still gives a JSON text" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const units = [_]score.Unit{
+        .{ .kind = .task, .name = "se\xffnd", .line = 2, .score = 1, .increments = &.{
+            .{ .line = 3, .cost = 1, .nesting = 0, .what = "if" },
+        } },
+    };
+    const containers = [_]score.Container{
+        .{ .kind = .module, .name = "top", .line = 1, .score = 1, .max_unit = 1, .units = &units },
+    };
+    const odd = [_]score.FileScore{.{ .path = "top.sv", .score = 1, .containers = &containers, .unparsed = &.{} }};
+    const text = try sarif(arena_state.allocator(), &odd, .{ .unit_limit = 0 });
+    try testing.expect(std.mem.indexOf(u8, text, "{\"text\":\"task se\u{fffd}nd in module top scored 1 (max 0).\"}") != null);
+}

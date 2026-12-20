@@ -588,6 +588,121 @@ hairball --json testdata/snippets/01_mux_assign.sv
 
 </details>
 
+### Send the findings to GitHub code scanning
+
+`--sarif` writes the findings of a run as [SARIF](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) 2.1.0, the format that [GitHub code scanning](https://docs.github.com/en/code-security/reference/code-scanning/sarif-files/sarif-support) reads. GitHub then shows each finding as an alert on its line. The exit status is the same as for the table.
+
+> [!NOTE]
+> `--sarif` is not in release 0.3.0. Until the next release, [build hairball yourself](#quick-start) to use it.
+
+```bash
+hairball --sarif examples/before > hairball.sarif
+```
+
+The report is one line of JSON. It holds four rules, and one result for each finding:
+
+| Rule | A result is | Level |
+|:---|:---|:---|
+| `unit-score` | a unit over its limit, at the first line of the unit | `error` |
+| `module-score` | a container over the limit of `--module-threshold`, at its first line | `error` |
+| `baseline` | a line of the [baseline](#start-with-a-baseline) that is out of date | `error` |
+| `not-parsed` | a region that the parser did not read, over its lines | `warning` |
+
+- The message of a result is the text of the `error:` line that the table prints for it.
+- A result of `unit-score` lists each increment of the unit in `relatedLocations`, with its line and the words of `--explain`.
+- A score that the baseline covers is no result. GitHub shows each result as an open alert, so the report holds what fails the run and the regions that were not parsed.
+- A path is written as it was given, as a URI. Run hairball from the root of the repository, so that GitHub finds the files.
+
+<details>
+<summary>The result for the example, indented here, with the first 2 of its 23 increments</summary>
+
+```json
+{
+  "ruleId": "unit-score",
+  "ruleIndex": 0,
+  "level": "error",
+  "message": {
+    "text": "always_ff in module uart_rx scored 45 (max 15)."
+  },
+  "locations": [
+    {
+      "physicalLocation": {
+        "artifactLocation": {
+          "uri": "examples/before/uart_rx.sv"
+        },
+        "region": {
+          "startLine": 65,
+          "endLine": 65
+        }
+      }
+    }
+  ],
+  "relatedLocations": [
+    {
+      "id": 1,
+      "physicalLocation": {
+        "artifactLocation": {
+          "uri": "examples/before/uart_rx.sv"
+        },
+        "region": {
+          "startLine": 66,
+          "endLine": 66
+        }
+      },
+      "message": {
+        "text": "+0 reset frame"
+      }
+    },
+    {
+      "id": 2,
+      "physicalLocation": {
+        "artifactLocation": {
+          "uri": "examples/before/uart_rx.sv"
+        },
+        "region": {
+          "startLine": 78,
+          "endLine": 78
+        }
+      },
+      "message": {
+        "text": "+1 if"
+      }
+    }
+  ]
+}
+```
+
+</details>
+
+To send the report from the workflow of [Run it in CI](#run-it-in-ci), give it one more permission:
+
+```yaml
+permissions:
+  contents: read
+  security-events: write
+```
+
+Then put these two steps in the place of its last step:
+
+```yaml
+      - name: Score the RTL
+        run: hairball --sarif rtl > hairball.sarif
+      - name: Send the findings to GitHub
+        if: ${{ !cancelled() }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: hairball.sarif
+          category: hairball
+```
+
+The first step still fails the job when a score is over a limit, and `if: ${{ !cancelled() }}` lets the second step run after that. The log of the first step holds the warnings and no table, since the report goes to the file.
+
+Three limits are GitHub's:
+
+- GitHub shows an alert in a pull request when the pull request changes the lines of the alert. For a unit that is its first line. Each other alert is in the Security tab of the repository.
+- A pull request from a fork gets a token that cannot write, so the second step fails there.
+- A private repository needs GitHub Code Security for code scanning.
+
 ### Options
 
 | Option | What it does | Default |
@@ -602,12 +717,13 @@ hairball --json testdata/snippets/01_mux_assign.sv
 | `--all` | list the units and containers that score 0 too | |
 | `--explain` | list each increment of each score, with its line | |
 | `--json` | write the report as JSON | |
+| `--sarif` | write the findings as SARIF 2.1.0, for [GitHub code scanning](#send-the-findings-to-github-code-scanning) | |
 | `--strict` | exit with status 2 when part of a file did not parse | |
 | `--verbose` | log each file as it is scored | |
 | `--version` | print the version | |
 | `-h`, `--help` | print the help | |
 
-When `--threshold` and `--no-threshold` are both given, the last one holds. `--baseline` and `--write-baseline` do not go together.
+When `--threshold` and `--no-threshold` are both given, the last one holds. `--baseline` and `--write-baseline` do not go together. Of `--explain`, `--json` and `--sarif`, the last one holds too.
 
 ## What the score cannot tell you
 
@@ -649,7 +765,7 @@ Commit messages are [Conventional Commits](https://www.conventionalcommits.org):
 
 ### Keep the example and the demo in step
 
-Three places show what hairball prints for `examples/`: this page, the video, and the files `testdata/expected/example_*.txt`. `zig build test` checks the last of the three. When it reports a change there, update the samples on this page and the three scenes in `docs/demo/compositions/`. They hold a copy of the code, of the report and of the points that `hairball --explain` lists. The last scene holds the sums of those points.
+Three places show what hairball prints for `examples/`: this page, the video, and the files `testdata/expected/example_*`. `zig build test` checks the last of the three. When it reports a change there, update the samples on this page and the three scenes in `docs/demo/compositions/`. They hold a copy of the code, of the report and of the points that `hairball --explain` lists. The last scene holds the sums of those points.
 
 `docs/demo/` is a [HyperFrames](https://github.com/heygen-com/hyperframes) project: HTML that renders to video. To render the video again you need Node.js 22 or later and FFmpeg:
 
@@ -671,7 +787,7 @@ GitHub shows a video player on this page only for a file that was uploaded to Gi
 | `src/prefilter/` | blanks the arguments of macro calls before the parser sees the file |
 | `src/score/` | the scorer: one walk over the syntax tree of a file |
 | `src/baseline/` | the baseline file, and the comparison of its lines with the scores of a run |
-| `src/report/` | the table, the `--explain` list and the JSON |
+| `src/report/` | the table, the `--explain` list, the JSON and the SARIF |
 | `src/cli/` | the arguments, the search for files and the exit status |
 | `testdata/snippets/` | the 16 examples of `docs/metric.md`, written for this project |
 | `testdata/limits/` | a file with one unit at the default limit and one unit over it |

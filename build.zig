@@ -220,6 +220,7 @@ fn add_modules(
         .imports = &.{
             .{ .name = "score", .module = score },
             .{ .name = "baseline", .module = baseline },
+            .{ .name = "stdx", .module = stdx },
         },
     });
 

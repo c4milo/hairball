@@ -99,7 +99,8 @@ fn score_paths(context: *const Context, options: *const arguments.Options) Error
         else => |other| return other,
     };
 
-    try write_report(context, options.format, scores.items, report_options);
+    const written = try write_report(context, &logger, options.format, scores.items, report_options);
+    failures += @intFromBool(!written);
     return exit_status(report.summarize(scores.items, report_options), failures, options.strict);
 }
 
@@ -109,21 +110,33 @@ fn score_file(context: *const Context, engine: *score.Engine, path: []const u8) 
     return engine.score(context.arena, path, source);
 }
 
+/// Writes the report in `format`. The result is false for a report that is too large to
+/// write whole, which the log then names.
 fn write_report(
     context: *const Context,
+    logger: *Logger,
     format: arguments.Format,
     scores: []const score.FileScore,
     options: report.Options,
-) Error!void {
+) Error!bool {
     switch (format) {
         .table => try report.write_table(context.out, context.arena, scores, options),
         .explain => try report.write_explain(context.out, context.arena, scores, options),
         .json => try report.write_json(context.out, context.arena, scores, options, build_options.version),
+        .sarif => report.write_sarif(context.out, context.arena, scores, options, build_options.version) catch |cause| switch (cause) {
+            error.ReportTooLarge => {
+                logger.err(&.{}, "the SARIF report is too large", .{ .bytes_max = report.constants.sarif_len_max });
+                return false;
+            },
+            else => |other| return other,
+        },
     }
+    return true;
 }
 
 /// A path that was not read counts more than a score over a limit: the scores are not whole.
-/// A baseline that was not read or written counts as such a path.
+/// A baseline that was not read or written counts as such a path, and so does a report that
+/// was not written whole.
 fn exit_status(summary: report.Summary, failures: usize, strict: bool) u8 {
     if (failures != 0) return constants.exit_failure;
     if (strict and summary.unparsed_files != 0) return constants.exit_failure;
@@ -137,4 +150,5 @@ test {
     _ = @import("cli_files.zig");
     _ = @import("cli_golden_test.zig");
     _ = @import("cli_baseline_test.zig");
+    _ = @import("cli_sarif_test.zig");
 }

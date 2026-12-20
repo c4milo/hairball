@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! The reports of hairball: the ranked table, the list of each increment, and JSON. This file
-//! holds what the three share: the options, the totals and the labels.
+//! The reports of hairball: the ranked table, the list of each increment, JSON and SARIF.
+//! This file holds what they share: the options, the totals and the labels.
 const std = @import("std");
 const score = @import("score");
 const baseline = @import("baseline");
@@ -13,6 +13,9 @@ const Writer = std.Io.Writer;
 pub const write_table = @import("report_table.zig").write;
 pub const write_explain = @import("report_explain.zig").write;
 pub const write_json = @import("report_json.zig").write;
+pub const write_sarif = @import("report_sarif.zig").write;
+pub const findings = @import("report_findings.zig");
+pub const constants = @import("constants.zig");
 
 pub const Error = Allocator.Error || std.Io.Writer.Error;
 
@@ -148,25 +151,13 @@ pub fn entry_label(arena: Allocator, entry: *const baseline.Entry) Allocator.Err
 }
 
 /// One line for each line of the baseline that does not hold as it is, in the form that a
-/// compiler prints an error in. A unit that got better and is still over the limit is named
-/// at its place in the source. A line that nothing over the limit is left for is named at
-/// its place in the baseline file.
+/// compiler prints an error in.
 pub fn write_stale(writer: *Writer, arena: Allocator, options: Options) Error!void {
-    const comparison = options.baseline orelse return;
-    for (comparison.stale) |*stale| {
-        const label = try entry_label(arena, &stale.entry);
-        if (stale.now) |*now| {
-            try writer.print("{s}:{d}: error: [baseline] {s} scored {d}, and the baseline records {d}\n", .{
-                now.source_path, now.line, label, now.entry.score, stale.entry.score,
-            });
-        } else {
-            try writer.print("{s}:{d}: error: [baseline] {s} of {s} is recorded at {d} and is no longer over the limit\n", .{
-                comparison.file, stale.entry.line, label, stale.entry.path, stale.entry.score,
-            });
-        }
-    }
+    try findings.write_lines(writer, try findings.stale(arena, options));
 }
 
 test {
+    _ = @import("report_sarif.zig");
     _ = @import("report_test.zig");
+    _ = @import("report_sarif_test.zig");
 }

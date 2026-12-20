@@ -7,7 +7,7 @@ const constants = @import("constants.zig");
 
 const Allocator = std.mem.Allocator;
 
-pub const Format = enum { table, explain, json };
+pub const Format = enum { table, explain, json, sarif };
 
 pub const Options = struct {
     /// The files and the folders to score, as given.
@@ -57,6 +57,7 @@ pub const help = std.fmt.comptimePrint(
     \\  --all                 list the units and modules that score 0 too
     \\  --explain             list each increment of each score
     \\  --json                write the report as JSON
+    \\  --sarif               write the findings as SARIF, which GitHub code scanning reads
     \\  --strict              exit with status 2 when part of a file was not parsed
     \\  --verbose             log each file as it is scored
     \\  --version             print the version
@@ -78,6 +79,7 @@ const Flag = enum {
     all,
     explain,
     json,
+    sarif,
     strict,
     verbose,
     version,
@@ -98,6 +100,7 @@ const flag_by_name: std.StaticStringMap(Flag) = .initComptime(.{
     .{ "--all", .all },
     .{ "--explain", .explain },
     .{ "--json", .json },
+    .{ "--sarif", .sarif },
     .{ "--strict", .strict },
     .{ "--verbose", .verbose },
     .{ "--version", .version },
@@ -172,6 +175,7 @@ fn option(arena: Allocator, options: *Options, rest: *Rest, argument: []const u8
         .all => options.report.all = true,
         .explain => options.format = .explain,
         .json => options.format = .json,
+        .sarif => options.format = .sarif,
         .strict => options.strict = true,
         .verbose => options.verbose = true,
         .version => return .version,
@@ -234,6 +238,17 @@ test "paths and options in any order" {
     try testing.expectEqual(@as(?u32, 15), options.report.unit_limit);
     try testing.expectEqual(@as(?u32, 3), options.report.top);
     try testing.expectEqual(Format.json, options.format);
+}
+
+test "the last option that names a form of the report holds" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    try testing.expectEqual(Format.table, (try parse(arena, &.{ "hairball", "a.sv" })).run.format);
+    try testing.expectEqual(Format.explain, (try parse(arena, &.{ "hairball", "--explain", "a.sv" })).run.format);
+    try testing.expectEqual(Format.sarif, (try parse(arena, &.{ "hairball", "--sarif", "a.sv" })).run.format);
+    try testing.expectEqual(Format.sarif, (try parse(arena, &.{ "hairball", "--json", "a.sv", "--sarif" })).run.format);
+    try testing.expectEqual(Format.json, (try parse(arena, &.{ "hairball", "--sarif", "--json", "a.sv" })).run.format);
 }
 
 test "the limit of a unit has a default, and --no-threshold sets none" {
@@ -316,6 +331,7 @@ test "wrong arguments name what is wrong" {
         .{ .given = &.{ "hairball", "--threshold" }, .message = "option --threshold needs a number" },
         .{ .given = &.{ "hairball", "--top", "many" }, .message = "option --top needs a whole number, and got 'many'" },
         .{ .given = &.{ "hairball", "--json=yes", "a.sv" }, .message = "option --json takes no value" },
+        .{ .given = &.{ "hairball", "--sarif=yes", "a.sv" }, .message = "option --sarif takes no value" },
         .{ .given = &.{ "hairball", "a.sv", "--exclude" }, .message = "option --exclude needs the name of a file or a folder" },
         .{ .given = &.{ "hairball", "--exclude=./", "a.sv" }, .message = "option --exclude needs the name of a file or a folder" },
         .{ .given = &.{ "hairball", "a.sv", "--baseline" }, .message = "option --baseline needs the name of a file" },

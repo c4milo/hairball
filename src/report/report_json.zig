@@ -79,9 +79,6 @@ const Unit = struct {
     increments: []const score.Increment,
 };
 
-/// The name of the tool in the report.
-const tool_name = "hairball";
-
 pub fn write(
     writer: *Writer,
     arena: Allocator,
@@ -92,7 +89,7 @@ pub fn write(
     const views = try arena.alloc(File, files.len);
     for (files, views) |*file, *view| view.* = try file_view(arena, file, options);
     const root: Root = .{
-        .tool = tool_name,
+        .tool = report.constants.tool_name,
         .version = version,
         .limits = .{ .unit = options.unit_limit, .module = options.container_limit },
         .summary = report.summarize(files, options),

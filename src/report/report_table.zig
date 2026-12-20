@@ -37,8 +37,7 @@ pub fn write(writer: *Writer, arena: Allocator, files: []const score.FileScore, 
     const container_rows = try collect_containers(arena, files, options);
     try write_units(writer, unit_rows);
     try write_containers(writer, container_rows);
-    try write_findings(writer, arena, files, options);
-    try report.write_stale(writer, arena, options);
+    try report.findings.write_lines(writer, try report.findings.over_limit(arena, files, options));
     // A blank line parts the findings from the totals.
     if (summary.findings() != 0) try writer.writeByte('\n');
     try write_summary(writer, summary, options);
@@ -160,51 +159,6 @@ fn write_containers(writer: *Writer, rows: []const ContainerRow) Writer.Error!vo
         });
     }
     try writer.writeByte('\n');
-}
-
-/// One line for each unit and each container over its limit that no baseline covers, in the
-/// form that a compiler prints an error in, so that an editor can go to the line.
-fn write_findings(writer: *Writer, arena: Allocator, files: []const score.FileScore, options: report.Options) report.Error!void {
-    for (files) |*file| {
-        for (file.containers) |*container| {
-            try write_container_findings(writer, arena, file, container, options);
-        }
-    }
-}
-
-fn write_container_findings(
-    writer: *Writer,
-    arena: Allocator,
-    file: *const score.FileScore,
-    container: *const score.Container,
-    options: report.Options,
-) report.Error!void {
-    const container_label = try report.container_label(arena, container);
-    const container_allowance = report.container_allowance(container, options);
-    const container_over = report.is_over(container.score, options.container_limit);
-    if (container_over and !report.is_covered(container.score, container_allowance)) {
-        try writer.print("{s}:{d}: error: [module-score] {s} scored {d} (max {d}", .{
-            file.path, container.line, container_label, container.score, options.container_limit.?,
-        });
-        try write_allowance(writer, container_allowance, options);
-    }
-    for (container.units) |*unit| {
-        if (!report.is_over(unit.score, options.unit_limit)) continue;
-        const allowance = report.unit_allowance(unit, options);
-        if (report.is_covered(unit.score, allowance)) continue;
-        try writer.print("{s}:{d}: error: [unit-score] {s} in {s} scored {d} (max {d}", .{
-            file.path, unit.line, try report.unit_label(arena, unit, container), container_label, unit.score, options.unit_limit.?,
-        });
-        try write_allowance(writer, allowance, options);
-    }
-}
-
-/// Ends the line of a finding. With a baseline, the line says what the baseline has for the
-/// score: a lower score, or no line.
-fn write_allowance(writer: *Writer, allowance: ?u32, options: report.Options) Writer.Error!void {
-    if (options.baseline == null) return writer.writeAll(")\n");
-    const allowed = allowance orelse return writer.writeAll(", not in the baseline)\n");
-    try writer.print(", the baseline records {d})\n", .{allowed});
 }
 
 fn write_summary(writer: *Writer, summary: report.Summary, options: report.Options) Writer.Error!void {
