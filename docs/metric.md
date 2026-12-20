@@ -1,6 +1,6 @@
 # Cognitive complexity for Verilog and SystemVerilog
 
-Status: draft 6, 2026-12-18. All choices are decided (section 9), the default threshold included. The tool that computes this score is `hairball`. Section 8 holds its results on four open-source designs and on the verification code of two of them.
+Status: draft 7, 2026-12-19. All choices are decided (section 9), the default threshold included. The tool that computes this score is `hairball`. Section 8 holds its results on four open-source designs and on the verification code of two of them.
 
 ## 1. What the score is for
 
@@ -258,7 +258,7 @@ Roll-up:
 
 **`generate` loops and conditionals.** Counted like their procedural forms, as in 4.6. Their own cost goes to the module scope line. Their depth carries into the units inside them.
 
-**State machine size.** No separate term. The `case` on the state costs 1. Each conditional transition is an `if` inside a case item, so it costs 2 or more. A machine with 30 states and unconditional transitions is a table and scores 1. A machine with 6 states and tangled transition conditions scores high. That matches how hard each is to read.
+**State machine size.** No separate term. The `case` on the state costs 1. Each conditional transition is an `if` inside a case item, so it costs 2 or more. A machine with 30 states and unconditional transitions is a table and scores 1. A machine with 6 states and tangled transition conditions scores high. That matches how hard each is to read. A machine with one `if` in each state scores 1 + 2 for each state. So 7 states score 15, and 8 states score 17, which is over the default threshold. The rule and the threshold stay as they are for such a machine (H2 in section 9). Section 8 has the numbers behind that choice.
 
 **Mixed blocking and nonblocking assignments.** Not counted. Mixing `=` and `<=` in one block is a correctness risk, and linters already flag it (Verible: `always-ff-non-blocking`, `always-comb-blocking`. svlint: `blocking_assignment_in_always_ff`). A complexity score that also reports lint violations would be harder to reason about.
 
@@ -625,6 +625,38 @@ A continuous assignment is a unit, and most of them score 0: Ibex has 1669 and O
 
 How to read it: in these designs, 9 blocks in 10 score 13 or less. About 1 block in 12 scores more than 15, and about 1 in 25 scores more than 25. This was the input for choice T1 in section 9. With the default threshold of 15, 124 of the 1527 blocks are over it.
 
+### State machines
+
+A machine with one `if` in each state scores 1 + 2 for each state (section 6): 15 with 7 states and 17 with 8. So a tidy machine with 8 or more states is over the default threshold. This part shows how the state machines of the four designs score, and what two kinder rules would change. It was the input for choice H2 in section 9, and it was run on 2026-12-19.
+
+A script looked for each `case` whose selector has `state` or `fsm` in its name, or `st` or `cs` as a word of its name, and counted the items of the `case` without `default`. It found 46. Four of them are in the compressed instruction decoder of Ibex, where one block of 349 points reads the same state in four places, deep inside the decode of an instruction. They are left out, which leaves 42 machines.
+
+| States | Machines | Block over 15 | With a flat `case` | With each state alone |
+|---|---|---|---|---|
+| 8 or more | 7 | 7 | 7 | 6 |
+| 5 to 7 | 9 | 8 | 5 | 2 |
+| 4 or fewer | 26 | 7 | 4 | 3 |
+
+- **Block over 15** counts the machines whose block scores more than 15 by the rules of section 4. The block is the unit that holds the `case`, and it can hold more than the machine.
+- **With a flat `case`** scores the same blocks with a build of the tool that has one change: the body of an item is at the level of its `case`, so a tidy machine scores 1 + 1 for each state. `case (1'b1)` keeps the rule of V4. This build is not released.
+- **With each state alone** takes the item of the `case` with the most points in it, by the rules of section 4, and counts the machines where that item alone is over 15.
+
+The 7 machines with 8 or more states:
+
+| States | Block | With a flat `case` | Highest state alone | The `case` |
+|---|---|---|---|---|
+| 18 | 81 | 56 | 26 | OpenTitan, `prim_ascon_duplex.sv`, line 354 |
+| 13 | 88 | 70 | 8 | PicoRV32, `picosoc/spimemio.v`, line 235 |
+| 10 | 175 | 137 | 110 | Ibex, `ibex_controller.sv`, line 586 |
+| 9 | 67 | 48 | 31 | OpenTitan, `spi_tpm.sv`, line 1144 |
+| 9 | 42 | 35 | 41 | OpenTitan, `spi_cmdparse.sv`, line 325 |
+| 8 | 447 | 386 | 116 | PicoRV32, `picorv32.v`, line 1486 |
+| 8 | 65 | 47 | 22 | Ibex, `ibex_load_store_unit.sv`, line 442 |
+
+None of the 7 is a tidy machine. The lowest block scores 42, and a tidy machine with its 9 states would score 19. Their points are in the decisions inside the states: one state of the Ibex controller holds 110 points. A flat `case` brings none of them under 15.
+
+Across all 5947 units of the four designs, a flat `case` changes the score of 82 units. The total goes from 10282 to 9320, and the units over 15 go from 124 to 115. Of the 159 units that hold a `case`, 49 are over 15 today.
+
 ### Checked by hand
 
 Three files were scored by hand, line by line, and compared with `hairball --explain`. All three agree.
@@ -704,6 +736,7 @@ Each row is a decision for the project owner. Sections 4 to 7 assume the recomme
 | V11 | Are `randcase` and `randsequence` charged? | (a) Yes. `randcase` costs what `case` costs, and each part of a `randsequence` costs what the statement it reads as costs (4.7). (b) No. `randcase` is free and the statements in it are scored. `randsequence` scores 0, with all that is in it. | (a). The reader has to hold "one of these runs" in mind, as with a `case`. The price is that the `randsequence` rule is checked with hand-written cases only, since the code of section 8 holds none. | Decided 2026-12-18: (a). Release 0.2.0 does (b) |
 | R1 | How do units roll up to a module? | (a) Plain sum, with the unit count and highest unit shown next to it. (b) Sum plus a cost per block. | (a). A cost per block would push people toward fewer, larger blocks. | Decided 2026-12-15: (a) |
 | H1 | Do hardware extras add points: a signal assigned in many branches, mixed `=` and `<=`, number of states? | (a) No. (b) Yes, some of them. | (a) for the score. Any of them can become a separate column later if real designs show a need. | Decided 2026-12-15: (a) |
+| H2 | Does a state machine with many states get a kinder rule or a higher threshold? A tidy one with 8 states scores 17. | (a) No. The rules of 4.1 and the threshold apply as they are, and such a block goes into a baseline. (b) The body of a `case` item is not one level deeper. (c) Each item of a `case` on a state is a unit of its own. (d) A higher default threshold. | (a). In the designs of section 8, no machine with 8 or more states comes under 15 with (b), and one of 7 does with (c). (b) leaves Sonar's rule for `switch` and lowers 82 units, decoders among them. (c) needs to know which `case` is a state machine, and the tool reads syntax only. (d) at 25 drops 63 of the 124 units that are over 15. | Decided 2026-12-19: (a) |
 | T1 | Does the tool ship with a default threshold? | (a) No default until the tool has run on real designs and the spread of scores is known. (b) A fixed number from day one. | (a). The paper gives no number. Sonar's own rule has a default for software, but I could not load the rule page on 2026-12-15 to confirm the value, so it is not quoted here. | Decided 2026-12-15: (a), and after the run of section 8 the default is 15 for a unit. The container total has no default |
 
 ## 10. What the score does not measure

@@ -277,6 +277,17 @@ hairball was run on four open-source designs: PicoRV32, SERV, Ibex and part of O
 
 The default limit is 15. Expect hairball to report some units the first time you run it on an existing design. [Start with a baseline](#start-with-a-baseline) shows how to accept those and still stop new ones. Section 8 of [docs/metric.md](docs/metric.md) has the full tables.
 
+### A state machine with 8 or more states
+
+A state machine is most often one `case` on the state, with an `if` in each item that picks the next state. The `case` adds 1, and each of those `if`s adds 2. So a machine with one condition for each state scores 1, plus 2 for each state: 15 with 7 states and 17 with 8.
+
+That puts a machine with 8 or more states over the default limit, even when it is written like the block `p_state` of the [example](#after-each-condition-has-a-name). hairball has no separate rule for state machines, and the limit is the same for them. What to do with such a block:
+
+1. Give the conditions names first, as the example does. That leaves one `if` in each state.
+2. If the block is still over the limit, record it in a [baseline](#start-with-a-baseline). hairball then accepts the score it has today and fails when the block gets worse.
+
+In the four designs above, the 7 state machines with 8 or more states sit in blocks that score from 42 to 447. None of them is near the limit, and a kinder rule for `case` would bring none of them under it. Section 8 of [docs/metric.md](docs/metric.md) has the numbers, and choice H2 in its section 9 says why the rule stays as it is.
+
 ## Use it
 
 ### Set the limit
