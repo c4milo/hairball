@@ -119,18 +119,19 @@ fn write_report(
     scores: []const score.FileScore,
     options: report.Options,
 ) Error!bool {
-    switch (format) {
-        .table => try report.write_table(context.out, context.arena, scores, options),
-        .explain => try report.write_explain(context.out, context.arena, scores, options),
-        .json => try report.write_json(context.out, context.arena, scores, options, build_options.version),
-        .sarif => report.write_sarif(context.out, context.arena, scores, options, build_options.version) catch |cause| switch (cause) {
-            error.ReportTooLarge => {
-                logger.err(&.{}, "the SARIF report is too large", .{ .bytes_max = report.constants.sarif_len_max });
-                return false;
-            },
-            else => |other| return other,
+    const written = switch (format) {
+        .table => report.write_table(context.out, context.arena, scores, options),
+        .explain => report.write_explain(context.out, context.arena, scores, options),
+        .json => report.write_json(context.out, context.arena, scores, options, build_options.version),
+        .sarif => report.write_sarif(context.out, context.arena, scores, options, build_options.version),
+    };
+    written catch |cause| switch (cause) {
+        error.ReportTooLarge => {
+            logger.err(&.{}, "the report is too large", .{ .bytes_max = report.constants.report_len_max });
+            return false;
         },
-    }
+        else => |other| return other,
+    };
     return true;
 }
 

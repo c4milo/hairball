@@ -19,9 +19,10 @@ pub const sarif_schema = "https://json.schemastore.org/sarif-2.1.0.json";
 /// links each one is too long to read for the units that need it most.
 pub const sarif_links_max = 5;
 
-/// The bytes of the SARIF report that the JSON encoder fills before they go to the writer.
-pub const sarif_chunk_len = 4096;
+/// The bytes of a JSON or SARIF report that the JSON encoder fills before they go to the
+/// writer.
+pub const encode_chunk_len = 4096;
 
-/// The largest SARIF report that hairball writes, in bytes: 1 GiB. GitHub takes a report of
-/// 10 MB at most, after gzip. A larger report is an error.
-pub const sarif_len_max = 1_073_741_824;
+/// The largest JSON or SARIF report that hairball writes, in bytes: 1 GiB. A larger report
+/// is an error. GitHub takes a SARIF report of 10 MB at most, after gzip.
+pub const report_len_max = 1_073_741_824;

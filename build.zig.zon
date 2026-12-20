@@ -13,8 +13,8 @@
             .hash = "N-V-__8AADAo-gNUIGFdCTAlX132oiWVQRLCNN5nJm14U13U",
         },
         .stdx = .{
-            .url = "git+https://github.com/c4milo/stdx?ref=v0.10.0#793beb4237039b8601edee4aa67f41b7b36379b0",
-            .hash = "stdx-0.10.0-BD60tg9kaACLDG5mtk3_cT_UlJRHswC6YqNh3hQQWPWg",
+            .url = "git+https://github.com/c4milo/stdx?ref=v0.13.0#942d4fcbbbb03dd8978befae7ef25c055e6b5897",
+            .hash = "stdx-0.13.0-BD60tv6_aQBScV8n4AwO1bOnQQk6f4We0MQ5lOxi376g",
         },
         .pepegrillo = .{
             .url = "git+https://github.com/c4milo/pepegrillo#53540160c6900953b64841366668473632d27024",

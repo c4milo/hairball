@@ -157,6 +157,7 @@ pub fn write_stale(writer: *Writer, arena: Allocator, options: Options) Error!vo
 }
 
 test {
+    _ = @import("report_encode.zig");
     _ = @import("report_sarif.zig");
     _ = @import("report_test.zig");
     _ = @import("report_sarif_test.zig");

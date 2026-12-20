@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! The report of `--json`. The structs in this file are the format: each field is one key.
-//! A change to them is a change to what other tools read, so the golden tests hold it.
+//! A change to them is a change to what other tools read, so the golden tests hold it. An
+//! optional with no value is a member with `null`.
 const std = @import("std");
 const score = @import("score");
 const baseline = @import("baseline");
 const report = @import("report.zig");
+const encode = @import("report_encode.zig");
 
 const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
+const utf8 = encode.utf8;
+
+pub const Error = encode.Error;
 
 const Root = struct {
     tool: []const u8,
@@ -85,18 +90,19 @@ pub fn write(
     files: []const score.FileScore,
     options: report.Options,
     version: []const u8,
-) report.Error!void {
+) Error!void {
     const views = try arena.alloc(File, files.len);
     for (files, views) |*file, *view| view.* = try file_view(arena, file, options);
     const root: Root = .{
         .tool = report.constants.tool_name,
-        .version = version,
+        .version = try utf8(arena, version),
         .limits = .{ .unit = options.unit_limit, .module = options.container_limit },
         .summary = report.summarize(files, options),
         .baseline = if (options.baseline) |comparison| try baseline_view(arena, comparison) else null,
         .files = views,
     };
-    try writer.print("{f}\n", .{std.json.fmt(root, .{ .whitespace = .indent_2 })});
+    // A line for each member and each element, two blanks a level.
+    try encode.write(Root, writer, arena, &root, .{ .framing = .text, .whitespace = .indent_2, .null_members = .written });
 }
 
 fn baseline_view(arena: Allocator, comparison: *const baseline.Comparison) Allocator.Error!Baseline {
@@ -104,16 +110,16 @@ fn baseline_view(arena: Allocator, comparison: *const baseline.Comparison) Alloc
     for (comparison.stale, stale) |*from, *view| {
         view.* = .{
             .line = from.entry.line,
-            .path = from.entry.path,
+            .path = try utf8(arena, from.entry.path),
             .container_kind = from.entry.container_kind,
-            .container_name = from.entry.container_name,
+            .container_name = try utf8(arena, from.entry.container_name),
             .kind = from.entry.kind_label(),
-            .name = from.entry.unit_name,
+            .name = try utf8(arena, from.entry.unit_name),
             .recorded = from.entry.score,
             .score = if (from.now) |*now| now.entry.score else null,
         };
     }
-    return .{ .path = comparison.file, .stale = stale };
+    return .{ .path = try utf8(arena, comparison.file), .stale = stale };
 }
 
 fn file_view(arena: Allocator, file: *const score.FileScore, options: report.Options) Allocator.Error!File {
@@ -121,7 +127,7 @@ fn file_view(arena: Allocator, file: *const score.FileScore, options: report.Opt
     for (file.containers, containers) |*container, *view| {
         view.* = try container_view(arena, container, options);
     }
-    return .{ .path = file.path, .score = file.score, .unparsed = file.unparsed, .containers = containers };
+    return .{ .path = try utf8(arena, file.path), .score = file.score, .unparsed = file.unparsed, .containers = containers };
 }
 
 fn container_view(arena: Allocator, container: *const score.Container, options: report.Options) Allocator.Error!Container {
@@ -129,7 +135,7 @@ fn container_view(arena: Allocator, container: *const score.Container, options: 
     for (container.units, units) |*unit, *view| {
         view.* = .{
             .kind = unit.kind,
-            .name = unit.name,
+            .name = try utf8(arena, unit.name),
             .line = unit.line,
             .score = unit.score,
             .over_limit = report.is_over(unit.score, options.unit_limit),
@@ -139,7 +145,7 @@ fn container_view(arena: Allocator, container: *const score.Container, options: 
     }
     return .{
         .kind = container.kind,
-        .name = container.name,
+        .name = try utf8(arena, container.name),
         .line = container.line,
         .score = container.score,
         .max_unit = container.max_unit,

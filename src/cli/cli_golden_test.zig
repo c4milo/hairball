@@ -4,6 +4,7 @@
 //! results of testdata/expected/. `zig build test -Dupdate-golden` writes those files again.
 //! Read the diff before a commit: it is the change of behaviour.
 const std = @import("std");
+const stdx = @import("stdx");
 const build_options = @import("build_options");
 const score = @import("score");
 const cli = @import("cli.zig");
@@ -11,9 +12,13 @@ const cli = @import("cli.zig");
 const Allocator = std.mem.Allocator;
 const Dir = std.Io.Dir;
 const testing = std.testing;
+const json = stdx.encoding.json;
 
 /// The most bytes of a stored expected result.
 const golden_len_max = 1_048_576;
+
+/// The most bytes of one string of a report, with its escapes read.
+const json_string_len_max = 4096;
 
 /// The buffer of the writer that the logger writes to.
 const err_capacity = cli.err_buffer_len_min;
@@ -165,21 +170,53 @@ test "the reports match the stored expected results" {
     }
 }
 
+/// The values of the members named `name` in the JSON text `text`, in its order: the text of
+/// a string or of a number, or `true`, `false` or `null`. A member that holds an object or
+/// an array has no value here. The call fails for a text that is not JSON.
+pub fn json_members(arena: Allocator, text: []const u8, name: []const u8) ![]const []const u8 {
+    const storage = try arena.alloc(u8, json_string_len_max);
+    var reader = json.TextReader.init(text, storage, .text, stdx.platform.CpuFeatures.none());
+    try testing.expect(reader.next_text());
+    var values: std.ArrayList([]const u8) = .empty;
+    var named = false;
+    while (try reader.next()) |item| {
+        const value: ?[]const u8 = switch (item) {
+            .string, .number => |bytes| try arena.dupe(u8, bytes),
+            .true => "true",
+            .false => "false",
+            .null => "null",
+            .name, .begin_object, .end_object, .begin_array, .end_array => null,
+        };
+        if (named) {
+            if (value) |bytes| try values.append(arena, bytes);
+        }
+        named = switch (item) {
+            .name => |bytes| std.mem.eql(u8, bytes, name),
+            else => false,
+        };
+    }
+    try testing.expect(!reader.next_text());
+    return values.items;
+}
+
 test "the JSON report is valid JSON with the score of each snippet" {
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const result = try run(arena, &.{ "--json", snippets });
-    const root = (try std.json.parseFromSliceLeaky(std.json.Value, arena, result.out, .{})).object;
-    const files = root.get("files").?.array.items;
-    try testing.expectEqual(@as(usize, 16), files.len);
-    try testing.expectEqualStrings("testdata/snippets/01_mux_assign.sv", files[0].object.get("path").?.string);
-    try testing.expectEqual(@as(i64, 69), root.get("summary").?.object.get("score").?.integer);
-    try testing.expectEqual(@as(i64, 10), root.get("summary").?.object.get("max_unit").?.integer);
+    const paths = try json_members(arena, result.out, "path");
+    try testing.expectEqual(@as(usize, 16), paths.len);
+    try testing.expectEqualStrings("testdata/snippets/01_mux_assign.sv", paths[0]);
+    // The summary comes before the files, so its members are the first of their names.
+    try testing.expectEqualStrings("69", (try json_members(arena, result.out, "score"))[0]);
+    try testing.expectEqualStrings("10", (try json_members(arena, result.out, "max_unit"))[0]);
     // No option sets a limit here: the unit has the default one, and the module has none.
-    const limits = root.get("limits").?.object;
-    try testing.expectEqual(@as(i64, cli.constants.unit_limit_default), limits.get("unit").?.integer);
-    try testing.expect(limits.get("module").? == .null);
+    const unit_limits = try json_members(arena, result.out, "unit");
+    try testing.expectEqual(@as(usize, 1), unit_limits.len);
+    try testing.expectEqualStrings(try std.fmt.allocPrint(arena, "{d}", .{cli.constants.unit_limit_default}), unit_limits[0]);
+    const module_limits = try json_members(arena, result.out, "module");
+    try testing.expectEqual(@as(usize, 1), module_limits.len);
+    try testing.expectEqualStrings("null", module_limits[0]);
 }
 
 test "a score over the limit gives status 1, and a score equal to it passes" {

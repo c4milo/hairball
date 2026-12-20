@@ -165,24 +165,60 @@ test "a container that scores 0 is listed only with all" {
     }
 }
 
-test "the JSON report parses and holds the limits" {
+test "the JSON report holds the limits, and each container with its units" {
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     var output: std.Io.Writer.Allocating = .init(testing.allocator);
     defer output.deinit();
     try report.write_json(&output.writer, arena, &files, .{ .unit_limit = 2 }, "0.0.0");
+    const text = output.written();
 
-    const parsed = try std.json.parseFromSliceLeaky(std.json.Value, arena, output.written(), .{});
-    const root = parsed.object;
-    try testing.expectEqualStrings("hairball", root.get("tool").?.string);
-    try testing.expectEqual(@as(i64, 2), root.get("limits").?.object.get("unit").?.integer);
-    try testing.expect(root.get("limits").?.object.get("module").? == .null);
-    const container = root.get("files").?.array.items[0].object.get("containers").?.array.items[0].object;
-    try testing.expectEqualStrings("module", container.get("kind").?.string);
-    const unit = container.get("units").?.array.items[0].object;
-    try testing.expect(unit.get("over_limit").?.bool);
-    try testing.expectEqual(@as(i64, 3), unit.get("score").?.integer);
+    // A line for each member, two blanks a level, and `null` for a limit that is not set.
+    try testing.expect(std.mem.startsWith(u8, text,
+        \\{
+        \\  "tool": "hairball",
+        \\  "version": "0.0.0",
+        \\  "limits": {
+        \\    "unit": 2,
+        \\    "module": null
+        \\  },
+        \\  "summary": {
+        \\
+    ));
+    try testing.expect(std.mem.indexOf(u8, text,
+        \\      "containers": [
+        \\        {
+        \\          "kind": "module",
+        \\          "name": "decoder",
+        \\
+    ) != null);
+    // The first unit is over the limit of 2.
+    try testing.expect(std.mem.indexOf(u8, text,
+        \\              "kind": "always_comb",
+        \\              "name": "p_decode",
+        \\              "line": 3,
+        \\              "score": 3,
+        \\              "over_limit": true,
+        \\
+    ) != null);
+    try testing.expect(std.mem.endsWith(u8, text, "\n  ]\n}\n"));
+}
+
+test "a name that is not UTF-8 is a string in the JSON report" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const units = [_]score.Unit{.{ .kind = .task, .name = "se\xffnd", .line = 2, .score = 0, .increments = &.{} }};
+    const containers = [_]score.Container{
+        .{ .kind = .module, .name = "t\xffop", .line = 1, .score = 0, .max_unit = 0, .units = &units },
+    };
+    const odd = [_]score.FileScore{.{ .path = "rtl/\xff.sv", .score = 0, .containers = &containers, .unparsed = &.{} }};
+    var output: std.Io.Writer.Allocating = .init(testing.allocator);
+    defer output.deinit();
+    try report.write_json(&output.writer, arena_state.allocator(), &odd, .{}, "0.0.0");
+    for ([_][]const u8{ "\"path\": \"rtl/\u{fffd}.sv\",", "\"name\": \"t\u{fffd}op\",", "\"name\": \"se\u{fffd}nd\"," }) |part| {
+        try testing.expect(std.mem.indexOf(u8, output.written(), part) != null);
+    }
 }
 
 /// A line of a baseline for a unit of the decoder.

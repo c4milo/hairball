@@ -4,19 +4,15 @@
 //! result for each finding that the table prints, and the help of each rule links a heading
 //! of the README by its text.
 const std = @import("std");
-const stdx = @import("stdx");
 const cli = @import("cli.zig");
 const golden = @import("cli_golden_test.zig");
 
 const Allocator = std.mem.Allocator;
 const testing = std.testing;
-const json = stdx.encoding.json;
+const member_strings = golden.json_members;
 
 /// The most bytes of the README.
 const readme_len_max = 1_048_576;
-
-/// The most bytes of one string of a report, with its escapes read.
-const string_len_max = 4096;
 
 /// What starts each help link of a rule: the page of the tool, and the mark before a heading.
 const help_prefix = "https://github.com/c4milo/hairball#";
@@ -24,28 +20,6 @@ const help_prefix = "https://github.com/c4milo/hairball#";
 const baseline_run = [_][:0]const u8{
     "--threshold", "2", "--module-threshold", "10", "--baseline", "testdata/baseline/older.txt", "testdata/baseline/rtl",
 };
-
-/// The string values of the members named `name` in the JSON text `text`, in its order. The
-/// call fails for a text that is not JSON.
-fn member_strings(arena: Allocator, text: []const u8, name: []const u8) ![]const []const u8 {
-    const storage = try arena.alloc(u8, string_len_max);
-    var reader = json.TextReader.init(text, storage, .text, stdx.platform.CpuFeatures.none());
-    try testing.expect(reader.next_text());
-    var values: std.ArrayList([]const u8) = .empty;
-    var named = false;
-    while (try reader.next()) |item| {
-        switch (item) {
-            .name => |bytes| named = std.mem.eql(u8, bytes, name),
-            .string => |bytes| {
-                if (named) try values.append(arena, try arena.dupe(u8, bytes));
-                named = false;
-            },
-            else => named = false,
-        }
-    }
-    try testing.expect(!reader.next_text());
-    return values.items;
-}
 
 test "the SARIF report is one JSON text with a result for each finding of the table" {
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
