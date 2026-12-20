@@ -608,8 +608,9 @@ The report is one line of JSON. It holds four rules, and one result for each fin
 | `baseline` | a line of the [baseline](#start-with-a-baseline) that is out of date | `error` |
 | `not-parsed` | a region that the parser did not read, over its lines | `warning` |
 
-- The message of a result is the text of the `error:` line that the table prints for it.
+- The message of a result starts with the text of the `error:` line that the table prints for it.
 - A result of `unit-score` lists each increment of the unit in `relatedLocations`, with its line and the words of `--explain`.
+- The message of such a result has a second sentence that links the five largest increments. GitHub shows an increment only where the message links it, and these five say where to cut first. `--explain` lists each one.
 - A score that the baseline covers is no result. GitHub shows each result as an open alert, so the report holds what fails the run and the regions that were not parsed.
 - A path is written as it was given, as a URI. Run hairball from the root of the repository, so that GitHub finds the files.
 
@@ -622,7 +623,7 @@ The report is one line of JSON. It holds four rules, and one result for each fin
   "ruleIndex": 0,
   "level": "error",
   "message": {
-    "text": "always_ff in module uart_rx scored 45 (max 15)."
+    "text": "always_ff in module uart_rx scored 45 (max 15). The largest points: [+5 if (nesting 4) on line 106](14), [+4 if (nesting 3) on line 105](13), [+4 if (nesting 3) on line 111](16), [+4 if (nesting 3) on line 123](21), [+3 if (nesting 2) on line 85](7)."
   },
   "locations": [
     {

@@ -56,18 +56,21 @@ test "a run with no finding has the rules and no result" {
     for ([_][]const u8{ "unit-score", "module-score", "baseline", "not-parsed" }) |id| {
         try testing.expectEqual(@as(usize, 1), count(text, try std.fmt.allocPrint(arena_state.allocator(), "{{\"id\":\"{s}\",", .{id})));
     }
-    for ([_][]const u8{ "\"shortDescription\":{\"text\":\"", "\"fullDescription\":{\"text\":\"", "\"help\":{\"text\":\"", "\"helpUri\":\"https://github.com/c4milo/hairball#" }) |key| {
+    for ([_][]const u8{
+        "\"shortDescription\":{\"text\":\"", "\"fullDescription\":{\"text\":\"", "\"help\":{\"text\":\"",
+        "\",\"markdown\":\"",                "\\n\\nRead more: [",               "\"helpUri\":\"https://github.com/c4milo/hairball#",
+    }) |key| {
         try testing.expectEqual(@as(usize, 4), count(text, key));
     }
     try testing.expectEqual(@as(usize, 0), count(text, "null"));
 }
 
-test "a unit over the limit is a result with its line and its increments" {
+test "a unit over the limit is a result with its line, its increments and links to them" {
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const text = try sarif(arena_state.allocator(), &files, .{ .unit_limit = 2 });
     try testing.expect(std.mem.endsWith(u8, text,
-        \\"results":[{"ruleId":"unit-score","ruleIndex":0,"level":"error","message":{"text":"always_comb p_decode in module decoder scored 3 (max 2)."},
+        \\"results":[{"ruleId":"unit-score","ruleIndex":0,"level":"error","message":{"text":"always_comb p_decode in module decoder scored 3 (max 2). The largest points: [+2 case (nesting 1) on line 5](2), [+1 if on line 4](1)."},
     ++
         \\"locations":[{"physicalLocation":{"artifactLocation":{"uri":"rtl/the%20decoder.sv"},"region":{"startLine":3,"endLine":3}}}],
     ++
@@ -147,18 +150,60 @@ test "a region that was not parsed is a warning over its lines" {
     ++ "\n"));
 }
 
+/// The report of one task `send` of a module `top`, with `increments` and a limit of 0.
+fn sarif_of_task(arena: std.mem.Allocator, name: []const u8, increments: []const score.Increment) ![]const u8 {
+    var total: u32 = 0;
+    for (increments) |increment| total += increment.cost;
+    const units = [_]score.Unit{.{ .kind = .task, .name = name, .line = 2, .score = total, .increments = increments }};
+    const containers = [_]score.Container{
+        .{ .kind = .module, .name = "top", .line = 1, .score = total, .max_unit = total, .units = &units },
+    };
+    const scored = [_]score.FileScore{.{ .path = "top.sv", .score = total, .containers = &containers, .unparsed = &.{} }};
+    return sarif(arena, &scored, .{ .unit_limit = 0 });
+}
+
 test "a name that is not UTF-8 still gives a JSON text" {
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
-    const units = [_]score.Unit{
-        .{ .kind = .task, .name = "se\xffnd", .line = 2, .score = 1, .increments = &.{
-            .{ .line = 3, .cost = 1, .nesting = 0, .what = "if" },
-        } },
-    };
-    const containers = [_]score.Container{
-        .{ .kind = .module, .name = "top", .line = 1, .score = 1, .max_unit = 1, .units = &units },
-    };
-    const odd = [_]score.FileScore{.{ .path = "top.sv", .score = 1, .containers = &containers, .unparsed = &.{} }};
-    const text = try sarif(arena_state.allocator(), &odd, .{ .unit_limit = 0 });
-    try testing.expect(std.mem.indexOf(u8, text, "{\"text\":\"task se\u{fffd}nd in module top scored 1 (max 0).\"}") != null);
+    const text = try sarif_of_task(arena_state.allocator(), "se\xffnd", &.{
+        .{ .line = 3, .cost = 1, .nesting = 0, .what = "if" },
+    });
+    try testing.expect(std.mem.indexOf(u8, text, "{\"text\":\"task se\u{fffd}nd in module top scored 1 (max 0). The largest points: ") != null);
+}
+
+test "the message links the five largest increments, the largest first" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    // Two add 3 and two add 2: the order of the file settles which comes first. The two
+    // that add 1 are the smallest of seven, so they have no link.
+    const text = try sarif_of_task(arena_state.allocator(), "send", &.{
+        .{ .line = 2, .cost = 0, .nesting = 0, .what = "reset frame" },
+        .{ .line = 3, .cost = 1, .nesting = 0, .what = "if" },
+        .{ .line = 4, .cost = 3, .nesting = 2, .what = "if" },
+        .{ .line = 5, .cost = 2, .nesting = 1, .what = "for" },
+        .{ .line = 6, .cost = 3, .nesting = 2, .what = "case" },
+        .{ .line = 7, .cost = 1, .nesting = 0, .what = "else" },
+        .{ .line = 8, .cost = 4, .nesting = 3, .what = "if" },
+        .{ .line = 9, .cost = 2, .nesting = 1, .what = "while" },
+    });
+    try testing.expect(std.mem.indexOf(u8, text,
+        \\"message":{"text":"task send in module top scored 16 (max 0). The largest points: [+4 if (nesting 3) on line 8](7), [+3 if (nesting 2) on line 4](3), [+3 case (nesting 2) on line 6](5), [+2 for (nesting 1) on line 5](4), [+2 while (nesting 1) on line 9](8)."},
+    ) != null);
+    // Each increment is still a related location, with or without a link.
+    try testing.expectEqual(@as(usize, 8), count(text, ",\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"top.sv\"},\"region\":{\"startLine\":"));
+    try testing.expect(std.mem.indexOf(u8, text, "{\"id\":8,\"physicalLocation\"") != null);
+}
+
+test "an increment that adds nothing has no link, and the text of a link is escaped" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    // No construct has such a name today. SARIF takes `[`, `]` and `\` in the text of a
+    // link with a `\` before each, and JSON then writes each `\` twice.
+    const text = try sarif_of_task(arena_state.allocator(), "send", &.{
+        .{ .line = 2, .cost = 0, .nesting = 0, .what = "reset frame" },
+        .{ .line = 3, .cost = 1, .nesting = 0, .what = "a[1]\\b" },
+    });
+    try testing.expect(std.mem.indexOf(u8, text,
+        \\"message":{"text":"task send in module top scored 1 (max 0). The largest points: [+1 a\\[1\\]\\\\b on line 3](2)."},
+    ) != null);
 }

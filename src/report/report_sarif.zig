@@ -51,13 +51,19 @@ const Descriptor = struct {
     name: []const u8,
     shortDescription: Text,
     fullDescription: Text,
-    help: Text,
+    help: Help,
     helpUri: []const u8,
     defaultConfiguration: Configuration,
     properties: Properties,
 };
 
 const Text = struct { text: []const u8 };
+
+/// What to do about a result of a rule. GitHub shows `markdown` in the place of `text`.
+const Help = struct {
+    text: []const u8,
+    markdown: []const u8,
+};
 
 const Configuration = struct { level: Level };
 
@@ -78,7 +84,8 @@ const Result = struct {
     message: Text,
     /// GitHub reads the first location of a result and no other.
     locations: [1]Location,
-    /// One for each increment of a unit over its limit, in the order of the file.
+    /// One for each increment of a unit over its limit, in the order of the file. GitHub
+    /// shows the ones that the message links.
     relatedLocations: []const RelatedLocation,
 };
 
@@ -118,10 +125,10 @@ const descriptors = [_]Descriptor{
             "each branch, each loop and each run of logical operators, and more for each level of nesting. " ++
             "A unit is an always block, an initial block, a function, a task, a continuous assignment or a constraint. " ++
             "This one scores more than the limit that --threshold sets, or than the default limit." },
-        .help = .{ .text = "Give the conditions of the unit names, flatten the branches that nest, or split the unit. " ++
+        .help = help("Give the conditions of the unit names, flatten the branches that nest, or split the unit. " ++
             "Run hairball with --explain to list each point of the score with its line. " ++
-            "To accept the score that the unit has today, record it in a baseline with --write-baseline." },
-        .helpUri = constants.tool_uri ++ "#what-the-score-means",
+            "To accept the score that the unit has today, record it in a baseline with --write-baseline.", "What the score means"),
+        .helpUri = help_uri("What the score means"),
         .defaultConfiguration = .{ .level = .@"error" },
         .properties = .{ .tags = &.{ "maintainability", "readability" }, .precision = precision, .@"problem.severity" = .@"error" },
     },
@@ -132,9 +139,9 @@ const descriptors = [_]Descriptor{
         .fullDescription = .{ .text = "The total of a container is the sum of the scores of its units. " ++
             "A container is a module, an interface, a program, a package, a class or a checker. " ++
             "This one has a total over the limit that --module-threshold sets." },
-        .help = .{ .text = "Lower the scores of its units, or split the container. " ++
-            "To accept the total that it has today, record it in a baseline with --write-baseline." },
-        .helpUri = constants.tool_uri ++ "#set-the-limit",
+        .help = help("Lower the scores of its units, or split the container. " ++
+            "To accept the total that it has today, record it in a baseline with --write-baseline.", "Set the limit"),
+        .helpUri = help_uri("Set the limit"),
         .defaultConfiguration = .{ .level = .@"error" },
         .properties = .{ .tags = &.{ "maintainability", "readability" }, .precision = precision, .@"problem.severity" = .@"error" },
     },
@@ -144,9 +151,9 @@ const descriptors = [_]Descriptor{
         .shortDescription = .{ .text = "A line of the baseline is out of date." },
         .fullDescription = .{ .text = "The baseline records a score that the code no longer has. " ++
             "The unit or the container scores less than the line says, or nothing over the limit is left for the line." },
-        .help = .{ .text = "Write the baseline again with --write-baseline. " ++
-            "It then holds the scores of today, and a later change cannot bring the old score back." },
-        .helpUri = constants.tool_uri ++ "#start-with-a-baseline",
+        .help = help("Write the baseline again with --write-baseline. " ++
+            "It then holds the scores of today, and a later change cannot bring the old score back.", "Start with a baseline"),
+        .helpUri = help_uri("Start with a baseline"),
         .defaultConfiguration = .{ .level = .@"error" },
         .properties = .{ .tags = &.{"maintainability"}, .precision = precision, .@"problem.severity" = .@"error" },
     },
@@ -158,10 +165,10 @@ const descriptors = [_]Descriptor{
             "The rest of the file is scored. " ++
             "The usual cause is a macro or a compiler directive that breaks the syntax of the file, " ++
             "since hairball does not run the preprocessor." },
-        .help = .{ .text = "Check that the lines are valid Verilog or SystemVerilog. " ++
+        .help = help("Check that the lines are valid Verilog or SystemVerilog. " ++
             "Where a macro is the cause, the lines stay with no score. " ++
-            "With --strict, a file with such lines gives the exit status 2." },
-        .helpUri = constants.tool_uri ++ "#what-the-score-cannot-tell-you",
+            "With --strict, a file with such lines gives the exit status 2.", "What the score cannot tell you"),
+        .helpUri = help_uri("What the score cannot tell you"),
         .defaultConfiguration = .{ .level = .warning },
         .properties = .{ .tags = &.{"maintainability"}, .precision = precision, .@"problem.severity" = .warning },
     },
@@ -169,6 +176,24 @@ const descriptors = [_]Descriptor{
 
 /// How sure a result is. The same file gives the same score, so each result is certain.
 const precision = "very-high";
+
+/// The help of a rule: `text`, and for a reader of markdown the same text with a link to the
+/// part of the README that has the heading `heading`.
+fn help(comptime text: []const u8, comptime heading: []const u8) Help {
+    return .{ .text = text, .markdown = text ++ "\n\nRead more: [" ++ heading ++ "](" ++ help_uri(heading) ++ ")" };
+}
+
+/// The link to the part of the README that has the heading `heading`. GitHub names a heading
+/// by its small letters, with a `-` for each blank.
+fn help_uri(comptime heading: []const u8) []const u8 {
+    comptime var anchor: [heading.len]u8 = @splat(0);
+    inline for (heading, &anchor) |byte, *out| {
+        comptime assert(std.ascii.isAlphabetic(byte) or byte == ' ');
+        out.* = if (byte == ' ') '-' else std.ascii.toLower(byte);
+    }
+    const name = anchor;
+    return constants.tool_uri ++ "#" ++ &name;
+}
 
 comptime {
     assert(descriptors.len == std.meta.fields(findings.Rule).len);
@@ -187,6 +212,10 @@ const uri_file_scheme = "file://";
 
 /// What starts a path that names the folder of the run, which a URI reference leaves out.
 const this_folder = "./";
+
+/// The characters that take a `\` before them in the text of a link of a message
+/// (SARIF 2.1.0, section 3.11.6).
+const link_escaped = "[]\\";
 
 pub fn write(
     writer: *Writer,
@@ -258,14 +287,56 @@ fn result_of(arena: Allocator, finding: *const findings.Finding) Allocator.Error
         .ruleId = finding.rule.tag(),
         .ruleIndex = rule_index,
         .level = descriptors[rule_index].defaultConfiguration.level,
-        // GitHub shows the first sentence of a message where it has little room.
-        .message = .{ .text = try utf8(arena, try std.fmt.allocPrint(arena, "{s}.", .{finding.message})) },
+        .message = .{ .text = try utf8(arena, try message_text(arena, finding)) },
         .locations = .{.{ .physicalLocation = .{
             .artifactLocation = place,
             .region = .{ .startLine = finding.line, .endLine = finding.last_line },
         } }},
         .relatedLocations = related,
     };
+}
+
+/// What a result says. The first sentence is the finding, and it is all that GitHub shows
+/// where it has little room. For a unit, a second sentence links its largest increments:
+/// `The largest points: [+3 if (nesting 2) on line 9](4), [+1 if on line 7](2).` The number
+/// of a link is the `id` of the related location, which is how SARIF links a message to a line.
+fn message_text(arena: Allocator, finding: *const findings.Finding) Allocator.Error![]const u8 {
+    var text: std.ArrayList(u8) = .empty;
+    try text.print(arena, "{s}.", .{finding.message});
+    var places: [constants.sarif_links_max]u32 = @splat(0);
+    const linked = largest(finding.increments, &places);
+    for (linked, 0..) |place, index| {
+        const increment = finding.increments[place];
+        try text.appendSlice(arena, if (index == 0) " The largest points: [" else ", [");
+        for (try increment_text(arena, increment)) |byte| {
+            if (std.mem.indexOfScalar(u8, link_escaped, byte) != null) try text.append(arena, '\\');
+            try text.append(arena, byte);
+        }
+        // The related location of an increment has its place in the unit, from 1, as its id.
+        try text.print(arena, " on line {d}]({d})", .{ increment.line, place + 1 });
+    }
+    if (linked.len != 0) try text.append(arena, '.');
+    return text.items;
+}
+
+/// The places in `increments` of the ones that add the most to the score, the largest first,
+/// and in the order of the file where two add the same. An increment that adds nothing is
+/// not one of them. The result is the start of `places`, so it has `places.len` at most.
+fn largest(increments: []const score.Increment, places: []u32) []const u32 {
+    assert(places.len != 0);
+    var count: usize = 0;
+    for (increments, 0..) |increment, index| {
+        if (increment.cost == 0) continue;
+        // The place of this one: after each that adds as much or more.
+        var at = count;
+        while (at != 0 and increments[places[at - 1]].cost < increment.cost) at -= 1;
+        if (at == places.len) continue;
+        if (count != places.len) count += 1;
+        @memmove(places[at + 1 .. count], places[at .. count - 1]);
+        places[at] = @intCast(index);
+    }
+    assert(count <= increments.len);
+    return places[0..count];
 }
 
 /// What an increment adds, as `--explain` words it: `+3 if (nesting 2)`.

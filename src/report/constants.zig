@@ -14,6 +14,11 @@ pub const sarif_version = "2.1.0";
 /// The JSON schema of that version, as GitHub's documentation names it.
 pub const sarif_schema = "https://json.schemastore.org/sarif-2.1.0.json";
 
+/// The most increments that the message of a SARIF result links: the largest ones of the
+/// unit. GitHub shows an increment only where the message links it, and a message that
+/// links each one is too long to read for the units that need it most.
+pub const sarif_links_max = 5;
+
 /// The bytes of the SARIF report that the JSON encoder fills before they go to the writer.
 pub const sarif_chunk_len = 4096;
 
