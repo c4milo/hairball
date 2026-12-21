@@ -8,7 +8,9 @@ Reports and pull requests are welcome. This page says what helps most in a repor
 
 - **A score that looks wrong to you.** Paste the block, the score that hairball gives it, and the score you expected. `hairball --explain` shows where each point comes from.
 - **A file that did not parse.** `hairball --explain` lists the lines that were not parsed. Paste those lines and a few around them.
-- **A wrong report or a crash.** Give the command, what it printed, and the output of `hairball --version`.
+- **A wrong report.** Give the command, what it printed, and the output of `hairball --version`.
+
+A file that makes hairball crash can be a vulnerability, so do not open an issue for it. [SECURITY.md](SECURITY.md) says how to report it in private.
 
 Issues are public. Paste only code that you may share. A few lines with other names that show the same problem are enough.
 

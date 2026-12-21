@@ -1,11 +1,13 @@
-name: A wrong report or a crash
-description: hairball stops, or prints something that is not true.
+name: A wrong report
+description: hairball prints something that is not true, or stops with an error that it should not give.
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
         This issue is public. Paste only code and paths that you may share.
+
+        Do not report a crash or another vulnerability here. [SECURITY.md](https://github.com/c4milo/hairball/blob/main/SECURITY.md) says how to report it in private.
   - type: input
     id: command
     attributes:
