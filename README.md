@@ -21,7 +21,7 @@ Use it to:
 - see which lines make a block hard to follow
 
 > [!NOTE]
-> hairball is a prototype, version 0.3.0. The scoring rules are stable and tested. The command line may still change.
+> hairball is a prototype, version 0.4.0. The scoring rules are stable and tested. The command line may still change.
 
 ## Quick start
 
@@ -528,7 +528,7 @@ hairball --json testdata/snippets/01_mux_assign.sv
 ```json
 {
   "tool": "hairball",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "limits": {
     "unit": 15,
     "module": null
@@ -593,7 +593,7 @@ hairball --json testdata/snippets/01_mux_assign.sv
 `--sarif` writes the findings of a run as [SARIF](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) 2.1.0, the format that [GitHub code scanning](https://docs.github.com/en/code-security/reference/code-scanning/sarif-files/sarif-support) reads. GitHub then shows each finding as an alert on its line. The exit status is the same as for the table.
 
 > [!NOTE]
-> `--sarif` is not in release 0.3.0. Until the next release, [build hairball yourself](#quick-start) to use it.
+> `--sarif` is new in release 0.4.0. Release 0.3.0 does not have it.
 
 ```bash
 hairball --sarif examples/before > hairball.sarif
