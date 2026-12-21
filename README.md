@@ -22,7 +22,7 @@ Use it to:
 - see which lines make a block hard to follow
 
 > [!NOTE]
-> hairball is a prototype, version 0.4.0. The scoring rules are stable and tested. The command line may still change.
+> hairball is a prototype, version 0.5.0. The scoring rules are stable and tested. The command line may still change.
 
 ## Quick start
 
@@ -482,7 +482,7 @@ Some blocks are over the limit and should stay as they are, such as a decoder th
 ```
 
 > [!NOTE]
-> Waivers are not in release 0.4.0. Until the next release, [build hairball yourself](#quick-start) to use them.
+> Waivers are new in release 0.5.0. Release 0.4.0 reads the comment as any other and still fails the run.
 
 The block keeps its score and its place in the report. It has no `error:` line, and the last line counts it:
 
@@ -566,7 +566,7 @@ hairball --json testdata/snippets/01_mux_assign.sv
 ```json
 {
   "tool": "hairball",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "limits": {
     "unit": 15,
     "module": null
