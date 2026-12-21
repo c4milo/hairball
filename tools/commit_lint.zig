@@ -67,7 +67,7 @@ fn finding_count(text: []const u8, severity: Severity) !usize {
     return count;
 }
 
-test "a commit in the form that the README asks for passes" {
+test "a commit in the form that CONTRIBUTING.md asks for passes" {
     try testing.expectEqual(0, try error_count("feat(score): count runs of logical operators\n\nA run costs 1, as docs/metric.md says.\n"));
     try testing.expectEqual(0, try error_count("docs: add the metric definition\n"));
 }

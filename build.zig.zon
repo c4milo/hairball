@@ -29,5 +29,6 @@
         "tools",
         "LICENSE",
         "README.md",
+        "CONTRIBUTING.md",
     },
 }

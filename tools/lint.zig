@@ -177,7 +177,7 @@ pub fn main(init: std.process.Init) !void {
 
 const testing = std.testing;
 
-test "the registered rules are the rules that the README names" {
+test "the registered rules are the rules that this test lists" {
     const expected = [_][]const u8{
         "determinism",    "unbounded-loop",   "relative-import", "markdown",             "file-length",
         "magic-numbers",  "static-alignment", "global-state",    "defer-order",          "unreleased-acquire",
