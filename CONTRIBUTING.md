@@ -1,6 +1,6 @@
 # Contribute to hairball
 
-Reports and pull requests are welcome. This page says what helps most in a report, and how to build and check a change.
+Reports and pull requests are welcome. This page says what helps most in a report, and how to build and check a change. The [code of conduct](CODE_OF_CONDUCT.md) holds for issues and pull requests.
 
 ## Report a problem
 
