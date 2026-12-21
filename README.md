@@ -235,6 +235,8 @@ Read the three together. A total of 120 spread over 40 units and a total of 120 
 
 Units and containers that score 0 are left out. Pass `--all` to list them.
 
+A control character in a name, a path or the reason of a waiver is printed as its code, for example `\x1b`. So a file cannot change the colors of your terminal or add a line to the report.
+
 ## What the score means
 
 The score counts the things a reader has to keep in mind to follow a unit:

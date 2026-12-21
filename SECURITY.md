@@ -22,6 +22,7 @@ In scope:
 
 - **A source file or a baseline file** that makes hairball crash, trip an assertion, read or write outside a buffer, or run without end. This holds for the C code that hairball links too: tree-sitter and the SystemVerilog grammar.
 - **A file that makes hairball touch something else.** hairball reads the files and folders that it was given and the file of `--baseline`. It writes its report and the file of `--write-baseline`. In a folder, it does not follow symbolic links. It opens no network connection and starts no other program.
+- **A file that changes how the output looks**: a name, a path, a comment or a line of a baseline that reaches a terminal or a log as a control character, or that adds a line to the report.
 - **The release archives**, the workflow that builds them, and the job of [Run it in CI](README.md#run-it-in-ci).
 
 Out of scope, so triage stays fast:

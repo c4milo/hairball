@@ -126,13 +126,13 @@ fn write_units(writer: *Writer, rows: []const UnitRow) Writer.Error!void {
         .container_width = container_width,
     });
     for (rows) |row| {
-        try writer.print("{[score]d:>5}" ++ gap ++ "{[unit]s:<[unit_width]}" ++ gap ++ "{[container]s:<[container_width]}" ++ gap ++ "{[path]s}:{[line]d}\n", .{
+        try writer.print("{[score]d:>5}" ++ gap ++ "{[unit]s:<[unit_width]}" ++ gap ++ "{[container]s:<[container_width]}" ++ gap ++ "{[path]f}:{[line]d}\n", .{
             .score = row.score,
             .unit = row.unit,
             .unit_width = unit_width,
             .container = row.container,
             .container_width = container_width,
-            .path = row.path,
+            .path = report.visible(row.path),
             .line = row.line,
         });
     }
@@ -148,13 +148,13 @@ fn write_containers(writer: *Writer, rows: []const ContainerRow) Writer.Error!vo
         .container_width = container_width,
     });
     for (rows) |row| {
-        try writer.print("{[score]d:>5}" ++ gap ++ "{[units]d:>5}" ++ gap ++ "{[max_unit]d:>5}" ++ gap ++ "{[container]s:<[container_width]}" ++ gap ++ "{[path]s}:{[line]d}\n", .{
+        try writer.print("{[score]d:>5}" ++ gap ++ "{[units]d:>5}" ++ gap ++ "{[max_unit]d:>5}" ++ gap ++ "{[container]s:<[container_width]}" ++ gap ++ "{[path]f}:{[line]d}\n", .{
             .score = row.score,
             .units = row.units,
             .max_unit = row.max_unit,
             .container = row.container,
             .container_width = container_width,
-            .path = row.path,
+            .path = report.visible(row.path),
             .line = row.line,
         });
     }

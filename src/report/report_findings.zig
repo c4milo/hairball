@@ -34,13 +34,14 @@ pub const Rule = enum {
 
 pub const Finding = struct {
     rule: Rule,
-    /// The path of the file, as the run names it.
+    /// The path of the file, as the run names it. A report that prints it as text takes it
+    /// through `report.visible`.
     path: []const u8,
     /// The first line that the finding is about. The first line of a file is 1.
     line: u32,
     /// The last line. It is `line` for each finding but a region that was not parsed.
     last_line: u32,
-    /// What is wrong, with no period at its end:
+    /// What is wrong, with no period at its end and with no hidden character:
     /// `always_ff in module uart_rx scored 45 (max 15)`.
     message: []const u8,
     /// The increments of the unit, for a unit over its limit. Empty for each other finding.
@@ -96,7 +97,7 @@ pub fn unparsed(arena: Allocator, files: []const score.FileScore) Allocator.Erro
 /// editor can go to the line.
 pub fn write_lines(writer: *Writer, findings: []const Finding) Writer.Error!void {
     for (findings) |finding| {
-        try writer.print("{s}:{d}: error: [{s}] {s}\n", .{ finding.path, finding.line, finding.rule.tag(), finding.message });
+        try writer.print("{f}:{d}: error: [{s}] {s}\n", .{ report.visible(finding.path), finding.line, finding.rule.tag(), finding.message });
     }
 }
 
@@ -218,8 +219,8 @@ fn add_baseline(arena: Allocator, findings: *std.ArrayList(Finding), options: re
                 .path = comparison.file,
                 .line = line.entry.line,
                 .last_line = line.entry.line,
-                .message = try std.fmt.allocPrint(arena, "{s} of {s} is recorded at {d} and {s}", .{
-                    label,            line.entry.path,
+                .message = try std.fmt.allocPrint(arena, "{s} of {f} is recorded at {d} and {s}", .{
+                    label,            report.visible(line.entry.path),
                     line.entry.score, if (line.has_waiver) "now has a waiver" else "is no longer over the limit",
                 }),
             });

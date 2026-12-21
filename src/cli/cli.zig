@@ -152,4 +152,5 @@ test {
     _ = @import("cli_golden_test.zig");
     _ = @import("cli_baseline_test.zig");
     _ = @import("cli_sarif_test.zig");
+    _ = @import("cli_hostile_test.zig");
 }

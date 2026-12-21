@@ -16,6 +16,7 @@ pub const write_json = @import("report_json.zig").write;
 pub const write_sarif = @import("report_sarif.zig").write;
 pub const findings = @import("report_findings.zig");
 pub const constants = @import("constants.zig");
+pub const visible = @import("report_text.zig").visible;
 
 pub const Error = Allocator.Error || std.Io.Writer.Error;
 
@@ -148,9 +149,10 @@ pub fn unit_label(arena: Allocator, unit: *const score.Unit, container: *const s
 /// What a report calls the scope unit of a container, after the kind of the container.
 const scope_name = "scope";
 
+/// A kind, and a name in the form that a person can read (`visible`).
 fn kind_and_name(arena: Allocator, kind: []const u8, name: []const u8) Allocator.Error![]const u8 {
     if (name.len == 0) return kind;
-    return std.fmt.allocPrint(arena, "{s} {s}", .{ kind, name });
+    return std.fmt.allocPrint(arena, "{s} {f}", .{ kind, visible(name) });
 }
 
 /// How a report names `container`: `module fsm_next_state`, or `file` for what is outside
@@ -179,6 +181,7 @@ pub fn write_stale(writer: *Writer, arena: Allocator, files: []const score.FileS
 
 test {
     _ = @import("report_encode.zig");
+    _ = @import("report_text.zig");
     _ = @import("report_sarif.zig");
     _ = @import("report_test.zig");
     _ = @import("report_sarif_test.zig");

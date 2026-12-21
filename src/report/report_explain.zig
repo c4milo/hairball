@@ -19,7 +19,7 @@ pub fn write(writer: *Writer, arena: Allocator, files: []const score.FileScore, 
 }
 
 fn write_file(writer: *Writer, arena: Allocator, file: *const score.FileScore, options: report.Options) report.Error!void {
-    try writer.print("{s}  score {d}\n", .{ file.path, file.score });
+    try writer.print("{f}  score {d}\n", .{ report.visible(file.path), file.score });
     for (file.unparsed) |range| {
         try writer.print("  not parsed: lines {d} to {d}\n", .{ range.first, range.last });
     }
@@ -48,8 +48,8 @@ fn write_unit(
     });
     if (unit.waiver != null and report.is_over(unit.score, options.unit_limit)) {
         const waiver = unit.waiver.?;
-        try writer.print("  (over the limit of {d}, the waiver on line {d} allows {d}: {s})\n", .{
-            options.unit_limit.?, waiver.line, waiver.max, waiver.reason,
+        try writer.print("  (over the limit of {d}, the waiver on line {d} allows {d}: {f})\n", .{
+            options.unit_limit.?, waiver.line, waiver.max, report.visible(waiver.reason),
         });
     } else try write_limit_mark(writer, unit.score, options.unit_limit, report.unit_allowance(unit, options), options);
     for (unit.increments) |increment| try write_increment(writer, increment);

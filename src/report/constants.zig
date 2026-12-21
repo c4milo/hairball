@@ -19,6 +19,19 @@ pub const sarif_schema = "https://json.schemastore.org/sarif-2.1.0.json";
 /// links each one is too long to read for the units that need it most.
 pub const sarif_links_max = 5;
 
+/// A run of code points, both ends included.
+pub const CodePoints = struct { first: u21, last: u21 };
+
+/// The characters that a terminal acts on and does not show: the control characters with DEL
+/// and C1, the line and paragraph separators with the marks that turn the direction of a text,
+/// and the isolates that do the same. `report_text.zig` writes each as its code.
+pub const hidden_ranges = [_]CodePoints{
+    .{ .first = 0x00, .last = 0x1f },
+    .{ .first = 0x7f, .last = 0x9f },
+    .{ .first = 0x2028, .last = 0x202e },
+    .{ .first = 0x2066, .last = 0x2069 },
+};
+
 /// The bytes of a JSON or SARIF report that the JSON encoder fills before they go to the
 /// writer.
 pub const encode_chunk_len = 4096;

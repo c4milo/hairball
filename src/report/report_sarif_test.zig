@@ -354,7 +354,7 @@ test "a name that is not UTF-8 still gives a JSON text" {
     const text = try sarif_of_task(arena_state.allocator(), "se\xffnd", &.{
         .{ .line = 3, .cost = 1, .nesting = 0, .what = "if" },
     });
-    try testing.expect(std.mem.indexOf(u8, text, "\"text\": \"task se\u{fffd}nd in module top scored 1 (max 0). The largest points: ") != null);
+    try testing.expect(std.mem.indexOf(u8, text, "\"text\": \"task se\\\\xffnd in module top scored 1 (max 0). The largest points: ") != null);
 }
 
 test "the message links the five largest increments, the largest first" {
