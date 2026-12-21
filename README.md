@@ -1,25 +1,27 @@
 # hairball
 
-hairball is a linter for Verilog and SystemVerilog. It gives each block of code a cognitive complexity score, a number for how hard the block is for a person to follow. It ranks the blocks, and it exits with an error when one of them is over a limit.
+hairball is a linter that finds the Verilog and SystemVerilog code that is hardest to read. It gives each block of code a cognitive complexity score, a number for how hard the block is for a person to follow. It ranks the blocks, shows which lines the points come from, and exits with an error when a block is over a limit.
 
 https://github.com/user-attachments/assets/4a608fa8-314a-4c25-9122-69aec631a7f7
-
-The demo is a video of 24 seconds with no sound. Pause it at any point to read the code. It runs hairball on the two versions of the [example](#example-clean-up-a-block-that-scores-45) in this repository. The points next to the code are the ones that `hairball --explain` lists for those lines. The same video is in the repository: [docs/demo/hairball.mp4](docs/demo/hairball.mp4).
 
 <details>
 <summary>The video in words</summary>
 
-The video shows the points that hairball gives to the lines of a UART receiver. Each `if` adds 1 point, and each level of nesting adds 1 more. The one large block scores 45, the limit is 15, and hairball reports an error. After a cleanup of the same receiver, each condition has a name, the highest block scores 10 and hairball reports no error. The last frame splits the total of each version in two: 1 point for each condition, and the points for nesting. The total is 46 before, of which 23 points are for nesting, and 30 after, of which 4 points are for nesting.
+The video lasts 24 seconds and has no sound. It runs hairball on the two versions of the [example](#example-clean-up-a-block-that-scores-45) in this repository, a UART receiver. The points next to the code are the ones that `hairball --explain` lists for those lines.
+
+Each `if` adds 1 point, and each level of nesting adds 1 more. The one large block scores 45, the limit is 15, and hairball reports an error. After a cleanup of the same receiver, each condition has a name, the highest block scores 10 and hairball reports no error. The last frame splits the total of each version in two: 1 point for each condition, and the points for nesting. The total is 46 before, of which 23 points are for nesting, and 30 after, of which 4 points are for nesting.
+
+The same video is in the repository: [docs/demo/hairball.mp4](docs/demo/hairball.mp4).
 
 </details>
 
 Use it to:
 
 - find the blocks that deserve a second look in a code review
+- see [which lines](#see-where-a-score-comes-from) make a block hard to follow
 - keep new code under a limit [in CI](#run-it-in-ci)
 - start on a design that already exists, with a [baseline](#start-with-a-baseline) of the scores it has today
 - accept one block over the limit, with a [comment](#accept-one-block-with-a-reason) that says why
-- see which lines make a block hard to follow
 
 > [!NOTE]
 > hairball is a prototype, version 0.5.0. The scoring rules are stable and tested. The command line may still change.
