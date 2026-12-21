@@ -24,7 +24,7 @@ Use it to:
 - accept one block over the limit, with a [comment](#accept-one-block-with-a-reason) that says why
 
 > [!NOTE]
-> hairball is a prototype, version 0.5.0. The scoring rules are stable and tested. The command line may still change.
+> hairball is a prototype, version 0.5.1. The scoring rules are stable and tested. The command line may still change.
 
 ## Quick start
 
@@ -570,7 +570,7 @@ hairball --json testdata/snippets/01_mux_assign.sv
 ```json
 {
   "tool": "hairball",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "limits": {
     "unit": 15,
     "module": null

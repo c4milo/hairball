@@ -6,7 +6,7 @@
       "tool": {
         "driver": {
           "name": "hairball",
-          "version": "0.5.0",
+          "version": "0.5.1",
           "informationUri": "https://github.com/c4milo/hairball",
           "rules": [
             {
