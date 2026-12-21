@@ -1,0 +1,40 @@
+name: A file did not parse
+description: hairball warns that part of a file was not parsed.
+title: "Parse: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Paste only code that you may share. A few lines with other names that draw the same warning are enough.
+
+        hairball does not run the preprocessor. A macro or an `` `ifdef `` that breaks the syntax of a file is a [known limit](https://github.com/c4milo/hairball#what-the-score-cannot-tell-you). A report still helps when your code does this often.
+  - type: textarea
+    id: code
+    attributes:
+      label: The lines that did not parse
+      description: "`hairball --explain` lists them as `not parsed`. Add a few lines around them."
+      render: systemverilog
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: What hairball prints
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: other_tool
+    attributes:
+      label: A tool that accepts the file
+      description: The name and the version of a simulator, a linter or a synthesis tool that reads the file with no error, if you know one.
+      placeholder: Verilator 5.054
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: What `hairball --version` prints.
+      placeholder: hairball 0.5.0
+    validations:
+      required: true

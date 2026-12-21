@@ -4,7 +4,7 @@ Reports and pull requests are welcome. This page says what helps most in a repor
 
 ## Report a problem
 
-Open an [issue](https://github.com/c4milo/hairball/issues). Three kinds help most:
+[Open an issue](https://github.com/c4milo/hairball/issues/new/choose). Three kinds help most, and each has a form that asks for what is needed:
 
 - **A score that looks wrong to you.** Paste the block, the score that hairball gives it, and the score you expected. `hairball --explain` shows where each point comes from.
 - **A file that did not parse.** `hairball --explain` lists the lines that were not parsed. Paste those lines and a few around them.

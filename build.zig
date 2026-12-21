@@ -28,7 +28,7 @@ const cognitive_complexity_max = "15";
 const source_directories = [_][]const u8{ "src", "tools" };
 
 /// Every directory and file the rules of tools/lint.zig read.
-const lint_rule_directories = [_][]const u8{ "src", "tools", "docs", ".githooks" };
+const lint_rule_directories = [_][]const u8{ "src", "tools", "docs", ".githooks", ".github" };
 const lint_rule_files = [_][]const u8{ "build.zig", "README.md", "CONTRIBUTING.md" };
 
 /// Every tool whose own tests `zig build test` runs.
