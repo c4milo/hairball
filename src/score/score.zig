@@ -44,6 +44,34 @@ pub const UnitKind = enum {
     scope,
 };
 
+/// A comment above a unit that accepts its score, up to a number and for a reason
+/// (`score_waivers.zig`). It changes no score.
+pub const Waiver = struct {
+    /// The line that the comment starts on.
+    line: u32,
+    /// The highest score that it accepts.
+    max: u32,
+    reason: []const u8,
+};
+
+/// A comment that starts like a waiver and is the waiver of no unit.
+pub const WaiverFault = struct {
+    line: u32,
+    cause: Cause,
+
+    pub const Cause = enum {
+        /// It does not read `allow`, a number, a comma and a reason.
+        unreadable,
+        no_reason,
+        /// Its line holds code too, so it does not say which side it is about.
+        not_alone,
+        /// The next line of code starts no unit.
+        no_unit,
+        /// A waiver above it is for the same unit.
+        repeated,
+    };
+};
+
 /// The smallest thing with a score of its own (section 5).
 pub const Unit = struct {
     kind: UnitKind,
@@ -53,6 +81,7 @@ pub const Unit = struct {
     line: u32,
     score: u32,
     increments: []const Increment,
+    waiver: ?Waiver = null,
 };
 
 pub const ContainerKind = enum { module, interface, program, package, class, checker, file };
@@ -79,6 +108,8 @@ pub const FileScore = struct {
     containers: []const Container,
     /// The regions that the parser did not read. Nothing in them has a score.
     unparsed: []const LineRange,
+    /// In the order of the file.
+    waiver_faults: []const WaiverFault = &.{},
 };
 
 pub const Error = Allocator.Error || error{
@@ -134,5 +165,7 @@ pub const Engine = struct {
 test {
     _ = @import("score_tags.zig");
     _ = @import("score_directives.zig");
+    _ = @import("score_waivers.zig");
     _ = @import("score_test.zig");
+    _ = @import("score_waivers_test.zig");
 }

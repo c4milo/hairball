@@ -2,9 +2,10 @@
 
 //! The report of `--explain`: each file, each container, each unit and each increment, in the
 //! order of the file. It shows where each point of a score comes from, and marks each score
-//! that is over its limit, so that an exit status of 1 has its reason on the page. With a
-//! baseline, the mark says what the baseline has for the score, and the lines of the baseline
-//! that do not hold come last.
+//! that is over its limit, so that an exit status of 1 has its reason on the page. The mark of
+//! a unit with a waiver has the reason that the waiver gives. With a baseline, the mark says
+//! what the baseline has for the score. The waivers and the lines of the baseline that do not
+//! hold come last.
 const std = @import("std");
 const score = @import("score");
 const report = @import("report.zig");
@@ -14,7 +15,7 @@ const Writer = std.Io.Writer;
 
 pub fn write(writer: *Writer, arena: Allocator, files: []const score.FileScore, options: report.Options) report.Error!void {
     for (files) |*file| try write_file(writer, arena, file, options);
-    try report.write_stale(writer, arena, options);
+    try report.write_stale(writer, arena, files, options);
 }
 
 fn write_file(writer: *Writer, arena: Allocator, file: *const score.FileScore, options: report.Options) report.Error!void {
@@ -45,7 +46,12 @@ fn write_unit(
     try writer.print("    {s}  line {d}  score {d}", .{
         try report.unit_label(arena, unit, container), unit.line, unit.score,
     });
-    try write_limit_mark(writer, unit.score, options.unit_limit, report.unit_allowance(unit, options), options);
+    if (unit.waiver != null and report.is_over(unit.score, options.unit_limit)) {
+        const waiver = unit.waiver.?;
+        try writer.print("  (over the limit of {d}, the waiver on line {d} allows {d}: {s})\n", .{
+            options.unit_limit.?, waiver.line, waiver.max, waiver.reason,
+        });
+    } else try write_limit_mark(writer, unit.score, options.unit_limit, report.unit_allowance(unit, options), options);
     for (unit.increments) |increment| try write_increment(writer, increment);
 }
 

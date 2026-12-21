@@ -94,21 +94,22 @@ fn write_file(
         logger.err(&.{}, "the baseline is not written: a path was not read or scored", .{ .path = file });
         return error.BaselineFailed;
     }
-    const entries = try context.arena.alloc(baseline.Entry, items.len);
-    for (items, entries) |*item, *entry| {
+    var entries: std.ArrayList(baseline.Entry) = .empty;
+    for (items) |*item| {
+        if (item.has_waiver) continue;
         if (!baseline.is_field(item.entry.path)) {
             logger.err(&.{}, "the baseline cannot record a path with a tab or a line break", .{ .path = item.source_path });
             return error.BaselineFailed;
         }
-        entry.* = item.entry;
+        try entries.append(context.arena, item.entry);
     }
     var text: std.Io.Writer.Allocating = .init(context.arena);
-    try baseline.write(&text.writer, entries);
+    try baseline.write(&text.writer, entries.items);
     context.cwd.writeFile(context.io, .{ .sub_path = file, .data = text.written() }) catch |cause| {
         logger.err(&.{}, "cannot write the baseline", .{ .path = file, .cause = @errorName(cause) });
         return error.BaselineFailed;
     };
-    return entries;
+    return entries.items;
 }
 
 /// Reads the baseline at `file`. The result is the lines that this run answers for. `paths`

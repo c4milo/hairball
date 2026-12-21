@@ -94,6 +94,9 @@ pub const Item = struct {
     source_path: []const u8,
     /// Its line in that file.
     line: u32,
+    /// Whether a comment in the source answers for the unit (`score.Waiver`). A baseline then
+    /// has no line for it.
+    has_waiver: bool = false,
 };
 
 /// A line of the baseline that does not hold as it is: the code is better than it says.
@@ -102,6 +105,9 @@ pub const Stale = struct {
     /// The unit or container that the line stands for, which is over its limit and scores
     /// less than the line. Null when nothing over the limit is left for the line.
     now: ?Item,
+    /// Whether nothing is left for the line and a unit with its key has a waiver, which
+    /// answers for the unit in the place of the line.
+    has_waiver: bool = false,
 };
 
 /// How the scores of a run compare with a baseline.

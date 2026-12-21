@@ -1,0 +1,179 @@
+{
+  "tool": "hairball",
+  "version": "0.4.0",
+  "limits": {
+    "unit": 2,
+    "module": null
+  },
+  "summary": {
+    "files": 1,
+    "containers": 1,
+    "units": 5,
+    "score": 10,
+    "max_unit": 3,
+    "unparsed_files": 0,
+    "units_over_limit": 3,
+    "containers_over_limit": 0,
+    "units_in_baseline": 0,
+    "containers_in_baseline": 0,
+    "baseline_stale": 0,
+    "units_waived": 1,
+    "waivers_stale": 6
+  },
+  "baseline": null,
+  "files": [
+    {
+      "path": "testdata/waivers/faults.sv",
+      "score": 10,
+      "unparsed": [],
+      "waiver_faults": [
+        {
+          "line": 25,
+          "cause": "no_reason"
+        },
+        {
+          "line": 34,
+          "cause": "no_unit"
+        },
+        {
+          "line": 36,
+          "cause": "not_alone"
+        },
+        {
+          "line": 39,
+          "cause": "unreadable"
+        },
+        {
+          "line": 41,
+          "cause": "repeated"
+        }
+      ],
+      "containers": [
+        {
+          "kind": "module",
+          "name": "faults",
+          "line": 3,
+          "score": 10,
+          "max_unit": 3,
+          "over_limit": false,
+          "in_baseline": false,
+          "units": [
+            {
+              "kind": "always_ff",
+              "name": "",
+              "line": 14,
+              "score": 3,
+              "over_limit": true,
+              "in_baseline": false,
+              "waived": false,
+              "waiver": {
+                "line": 13,
+                "max": 2,
+                "reason": "was two conditions"
+              },
+              "increments": [
+                {
+                  "line": 15,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "if"
+                },
+                {
+                  "line": 16,
+                  "cost": 2,
+                  "nesting": 1,
+                  "what": "if"
+                }
+              ]
+            },
+            {
+              "kind": "assign",
+              "name": "w",
+              "line": 22,
+              "score": 1,
+              "over_limit": false,
+              "in_baseline": false,
+              "waived": false,
+              "waiver": {
+                "line": 21,
+                "max": 5,
+                "reason": "was a deep block"
+              },
+              "increments": [
+                {
+                  "line": 22,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "?:"
+                }
+              ]
+            },
+            {
+              "kind": "always_comb",
+              "name": "",
+              "line": 26,
+              "score": 3,
+              "over_limit": true,
+              "in_baseline": false,
+              "waived": false,
+              "waiver": null,
+              "increments": [
+                {
+                  "line": 28,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "if"
+                },
+                {
+                  "line": 29,
+                  "cost": 2,
+                  "nesting": 1,
+                  "what": "if"
+                }
+              ]
+            },
+            {
+              "kind": "assign",
+              "name": "y",
+              "line": 36,
+              "score": 0,
+              "over_limit": false,
+              "in_baseline": false,
+              "waived": false,
+              "waiver": null,
+              "increments": []
+            },
+            {
+              "kind": "always_comb",
+              "name": "",
+              "line": 42,
+              "score": 3,
+              "over_limit": true,
+              "in_baseline": false,
+              "waived": true,
+              "waiver": {
+                "line": 40,
+                "max": 3,
+                "reason": "holds"
+              },
+              "increments": [
+                {
+                  "line": 44,
+                  "cost": 1,
+                  "nesting": 0,
+                  "what": "if"
+                },
+                {
+                  "line": 45,
+                  "cost": 2,
+                  "nesting": 1,
+                  "what": "if"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

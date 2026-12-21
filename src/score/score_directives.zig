@@ -221,7 +221,7 @@ fn defines_own_name(walker: *const Walker, ifndef_node: Node) bool {
 }
 
 /// `text` without the white space and the comments that it starts with.
-fn skip_trivia(text: []const u8) []const u8 {
+pub fn skip_trivia(text: []const u8) []const u8 {
     var rest = std.mem.trimStart(u8, text, white_space);
     while (comment_length(rest)) |length| {
         rest = std.mem.trimStart(u8, rest[length..], white_space);

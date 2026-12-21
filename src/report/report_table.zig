@@ -170,6 +170,7 @@ fn write_summary(writer: *Writer, summary: report.Summary, options: report.Optio
     }
     if (options.unit_limit) |limit| {
         try writer.print("{d} units over the limit of {d}", .{ summary.units_over_limit, limit });
+        if (summary.units_waived != 0) try writer.print(", {d} of them waived", .{summary.units_waived});
         try write_covered(writer, summary.units_in_baseline, options);
     }
     if (options.container_limit) |limit| {

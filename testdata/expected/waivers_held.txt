@@ -1,0 +1,9 @@
+SCORE  UNIT         CONTAINER       LOCATION
+    4  always_comb  module arbiter  testdata/waivers/held.sv:11
+    3  always_ff    module arbiter  testdata/waivers/held.sv:19
+
+TOTAL  UNITS    MAX  CONTAINER       LOCATION
+    7      2      4  module arbiter  testdata/waivers/held.sv:2
+
+1 files, 1 containers, 2 units, score 7, highest unit 4
+2 units over the limit of 2, 2 of them waived

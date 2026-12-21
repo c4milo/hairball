@@ -19,8 +19,8 @@
                 "text": "The score of a unit counts what a reader has to hold in mind to follow it: each branch, each loop and each run of logical operators, and more for each level of nesting. A unit is an always block, an initial block, a function, a task, a continuous assignment or a constraint. This one scores more than the limit that --threshold sets, or than the default limit."
               },
               "help": {
-                "text": "Give the conditions of the unit names, flatten the branches that nest, or split the unit. Run hairball with --explain to list each point of the score with its line. To accept the score that the unit has today, record it in a baseline with --write-baseline.",
-                "markdown": "Give the conditions of the unit names, flatten the branches that nest, or split the unit. Run hairball with --explain to list each point of the score with its line. To accept the score that the unit has today, record it in a baseline with --write-baseline.\n\nRead more: [What the score means](https://github.com/c4milo/hairball#what-the-score-means)"
+                "text": "Give the conditions of the unit names, flatten the branches that nest, or split the unit. Run hairball with --explain to list each point of the score with its line. To accept the score of this unit, write a waiver above it: a comment that reads `hairball: allow N, the reason`. To accept the score of each unit that is over the limit today, write a baseline with --write-baseline.",
+                "markdown": "Give the conditions of the unit names, flatten the branches that nest, or split the unit. Run hairball with --explain to list each point of the score with its line. To accept the score of this unit, write a waiver above it: a comment that reads `hairball: allow N, the reason`. To accept the score of each unit that is over the limit today, write a baseline with --write-baseline.\n\nRead more: [What the score means](https://github.com/c4milo/hairball#what-the-score-means)"
               },
               "helpUri": "https://github.com/c4milo/hairball#what-the-score-means",
               "defaultConfiguration": {
@@ -109,6 +109,31 @@
                 ],
                 "precision": "very-high",
                 "problem.severity": "warning"
+              }
+            },
+            {
+              "id": "waiver",
+              "name": "Waiver",
+              "shortDescription": {
+                "text": "A waiver does not hold as it is."
+              },
+              "fullDescription": {
+                "text": "A waiver is a comment above a unit that accepts its score, up to a number and for a reason. The unit below this one is not over the limit and needs none, or the comment starts like a waiver and is the waiver of no unit."
+              },
+              "help": {
+                "text": "Remove the comment when the unit is not over the limit. If not, write `hairball: allow N, the reason` on a line of its own, right above the unit. N is the highest score to accept.",
+                "markdown": "Remove the comment when the unit is not over the limit. If not, write `hairball: allow N, the reason` on a line of its own, right above the unit. N is the highest score to accept.\n\nRead more: [Accept one block with a reason](https://github.com/c4milo/hairball#accept-one-block-with-a-reason)"
+              },
+              "helpUri": "https://github.com/c4milo/hairball#accept-one-block-with-a-reason",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "maintainability"
+                ],
+                "precision": "very-high",
+                "problem.severity": "error"
               }
             }
           ]

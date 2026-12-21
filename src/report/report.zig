@@ -51,15 +51,21 @@ pub const Summary = struct {
     containers_in_baseline: u32 = 0,
     /// Lines of the baseline that do not hold as they are.
     baseline_stale: u32 = 0,
+    /// Of the units over the limit, those that a waiver covers. None of them is in the
+    /// baseline.
+    units_waived: u32 = 0,
+    /// Waivers that do not hold as they are: one that no unit needs, and a comment that
+    /// starts like a waiver and is none.
+    waivers_stale: u32 = 0,
 
-    /// What gives a run the exit status 1: each score over a limit that the baseline does
-    /// not cover, and each line of the baseline that does not hold.
+    /// What gives a run the exit status 1: each score over a limit that neither a waiver nor
+    /// the baseline covers, and each waiver and each line of the baseline that does not hold.
     pub fn findings(summary: *const Summary) u32 {
-        assert(summary.units_in_baseline <= summary.units_over_limit);
+        assert(summary.units_in_baseline + summary.units_waived <= summary.units_over_limit);
         assert(summary.containers_in_baseline <= summary.containers_over_limit);
-        const units = summary.units_over_limit - summary.units_in_baseline;
+        const units = summary.units_over_limit - summary.units_in_baseline - summary.units_waived;
         const containers = summary.containers_over_limit - summary.containers_in_baseline;
-        return units +| containers +| summary.baseline_stale;
+        return units +| containers +| summary.waivers_stale +| summary.baseline_stale;
     }
 };
 
@@ -86,6 +92,18 @@ pub fn is_covered(value: u32, allowance: ?u32) bool {
     return value <= allowed;
 }
 
+/// Whether the waiver of `unit` covers a score that is over the limit.
+pub fn is_waived(unit: *const score.Unit) bool {
+    const waiver = unit.waiver orelse return false;
+    return unit.score <= waiver.max;
+}
+
+/// Whether `unit` has a waiver that it does not need, since its score is not over the limit.
+/// With no limit for a unit, a run says nothing about the waivers.
+pub fn has_stale_waiver(unit: *const score.Unit, options: Options) bool {
+    return options.unit_limit != null and unit.waiver != null and !is_over(unit.score, options.unit_limit);
+}
+
 pub fn summarize(files: []const score.FileScore, options: Options) Summary {
     var summary: Summary = .{};
     for (files) |*file| {
@@ -93,6 +111,7 @@ pub fn summarize(files: []const score.FileScore, options: Options) Summary {
         summary.score +|= file.score;
         summary.unparsed_files += @intFromBool(file.unparsed.len != 0);
         for (file.containers) |*container| add_container(&summary, container, options);
+        if (options.unit_limit != null) summary.waivers_stale += @intCast(file.waiver_faults.len);
     }
     if (options.baseline) |comparison| summary.baseline_stale = @intCast(comparison.stale.len);
     assert(summary.files == files.len);
@@ -111,8 +130,10 @@ fn add_container(summary: *Summary, container: *const score.Container, options: 
         summary.containers_in_baseline += @intFromBool(covered);
     }
     for (container.units) |*unit| {
+        summary.waivers_stale += @intFromBool(has_stale_waiver(unit, options));
         if (!is_over(unit.score, options.unit_limit)) continue;
         summary.units_over_limit += 1;
+        summary.units_waived += @intFromBool(is_waived(unit));
         summary.units_in_baseline += @intFromBool(is_covered(unit.score, unit_allowance(unit, options)));
     }
 }
@@ -150,10 +171,10 @@ pub fn entry_label(arena: Allocator, entry: *const baseline.Entry) Allocator.Err
     return std.fmt.allocPrint(arena, "{s} in {s}", .{ unit, container });
 }
 
-/// One line for each line of the baseline that does not hold as it is, in the form that a
-/// compiler prints an error in.
-pub fn write_stale(writer: *Writer, arena: Allocator, options: Options) Error!void {
-    try findings.write_lines(writer, try findings.stale(arena, options));
+/// One line for each waiver and each line of the baseline that does not hold as it is, in the
+/// form that a compiler prints an error in.
+pub fn write_stale(writer: *Writer, arena: Allocator, files: []const score.FileScore, options: Options) Error!void {
+    try findings.write_lines(writer, try findings.stale(arena, files, options));
 }
 
 test {
@@ -161,4 +182,5 @@ test {
     _ = @import("report_sarif.zig");
     _ = @import("report_test.zig");
     _ = @import("report_sarif_test.zig");
+    _ = @import("report_waivers_test.zig");
 }

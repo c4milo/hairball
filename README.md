@@ -18,6 +18,7 @@ Use it to:
 - find the blocks that deserve a second look in a code review
 - keep new code under a limit [in CI](#run-it-in-ci)
 - start on a design that already exists, with a [baseline](#start-with-a-baseline) of the scores it has today
+- accept one block over the limit, with a [comment](#accept-one-block-with-a-reason) that says why
 - see which lines make a block hard to follow
 
 > [!NOTE]
@@ -284,7 +285,7 @@ A state machine is most often one `case` on the state, with an `if` in each item
 That puts a machine with 8 or more states over the default limit, even when it is written like the block `p_state` of the [example](#after-each-condition-has-a-name). hairball has no separate rule for state machines, and the limit is the same for them. What to do with such a block:
 
 1. Give the conditions names first, as the example does. That leaves one `if` in each state.
-2. If the block is still over the limit, record it in a [baseline](#start-with-a-baseline). hairball then accepts the score it has today and fails when the block gets worse.
+2. If the block is still over the limit, accept it with a [waiver](#accept-one-block-with-a-reason) that says why, or record it in a [baseline](#start-with-a-baseline). hairball then fails when the block gets worse.
 
 In the four designs above, the 7 state machines with 8 or more states sit in blocks that score from 42 to 447. None of them is near the limit, and a kinder rule for `case` would bring none of them under it. Section 8 of [docs/metric.md](docs/metric.md) has the numbers, and choice H2 in its section 9 says why the rule stays as it is.
 
@@ -315,7 +316,7 @@ examples/before/uart_rx.sv:17: error: [module-score] module uart_rx scored 46 (m
 | Exit status | Meaning |
 |:---:|:---|
 | 0 | every file was scored, and no score is over a limit |
-| 1 | a unit or a container is over its limit and no [baseline](#start-with-a-baseline) covers it, or a line of the baseline is out of date |
+| 1 | a unit or a container is over its limit and no [baseline](#start-with-a-baseline) or [waiver](#accept-one-block-with-a-reason) covers it, or a waiver or a line of the baseline is out of date |
 | 2 | a wrong argument, a file that could not be read or scored, a baseline that could not be read or written, or with `--strict` a file with a region that did not parse |
 
 hairball does not score a file that is larger than 64 MiB, or one whose syntax tree is deeper than 8,192 levels. It names the file on the standard error and scores the rest. The deepest file of the four designs above has 111 levels, so only generated code gets near the second limit.
@@ -471,9 +472,46 @@ Two other ways to start need no baseline:
 - Leave out the files that hold the units over the limit, each with an `--exclude`. Take a file back in when its units are cleaned up.
 - Raise `--threshold` to the highest score of the design, and lower it as the highest units are cleaned up. Until then, new code may score that high too. `hairball --top 1 --no-threshold rtl` shows that score.
 
+### Accept one block with a reason
+
+Some blocks are over the limit and should stay as they are, such as a decoder that follows a table in a spec. A waiver accepts one of them. It is a comment on a line of its own, right above the block:
+
+```systemverilog
+  // hairball: allow 45, the states follow the table in the protocol spec
+  always_ff @(posedge clk or negedge rst_n) begin
+```
+
+> [!NOTE]
+> Waivers are not in release 0.4.0. Until the next release, [build hairball yourself](#quick-start) to use them.
+
+The block keeps its score and its place in the report. It has no `error:` line, and the last line counts it:
+
+```text
+1 files, 1 containers, 3 units, score 46, highest unit 45
+1 units over the limit of 15, 1 of them waived
+```
+
+The number is the highest score that the waiver accepts. A block that grows past it fails the run. This is the run when the comment says `allow 44`:
+
+```text
+rtl/uart_rx.sv:66: error: [unit-score] always_ff in module uart_rx scored 45 (max 15, the waiver on line 65 allows 44)
+```
+
+What to know when you write one:
+
+- **The reason is required.** `--explain` prints it next to the score, and `--json` has it for each unit.
+- **A waiver covers one unit**: the one that starts on the next line of code. Blank lines, other comments and attributes such as `(* keep *)` may come between. Right above a `module`, it covers the row `module scope`. The row `file scope`, which holds what is outside each module, cannot have a waiver, so use the baseline for it. No comment turns the limit off for a file.
+- **A waiver that is not needed fails the run.** When the unit is back under the limit, remove the comment. If it stayed, the block could grow again with no error.
+- **A comment that starts with `hairball:` and is not a waiver of a unit fails the run too**, so that a typing error does not pass in silence. The line says what is wrong with it.
+- **It has no effect on the total of a container** that `--module-threshold` limits.
+- **It takes the place of a line in the [baseline](#start-with-a-baseline).** `--write-baseline` leaves out a unit with a waiver. After you add one for a recorded unit, write the baseline again.
+- **With `--no-threshold`, no waiver is checked**, since no unit has a limit.
+
+Use a baseline for the scores that a design has on the first day, and a waiver for a block that a reviewer has looked at and agreed to. For code that you cannot edit, use `--exclude` or the baseline.
+
 ### See where a score comes from
 
-`--explain` lists every point of every score with its line. A score over its limit is marked. With a baseline, the mark also says if the baseline covers the score.
+`--explain` lists every point of every score with its line. A score over its limit is marked, with the reason of its waiver when it has one. With a baseline, the mark also says if the baseline covers the score.
 
 ```bash
 hairball --explain examples/before/uart_rx.sv
@@ -516,7 +554,7 @@ The line `+1  generate if` is the `if` at line 46 that checks the parameter `CLK
 
 ### Read the report from a script
 
-`--json` writes one object: the tool and its version, the limits, the totals, then each file with its containers, its units and their increments. The exit status is the same as for the table. With `--baseline`, `baseline` holds the path of the file and each of its lines that is out of date, and `in_baseline` is true for a score that the baseline covers.
+`--json` writes one object: the tool and its version, the limits, the totals, then each file with its containers, its units and their increments. The exit status is the same as for the table. With `--baseline`, `baseline` holds the path of the file and each of its lines that is out of date, and `in_baseline` is true for a score that the baseline covers. `waiver` holds the line, the number and the reason of the [waiver](#accept-one-block-with-a-reason) above a unit, and `waived` is true when it covers a score over the limit. `waiver_faults` lists the comments that start like a waiver and are none.
 
 ```bash
 hairball --json testdata/snippets/01_mux_assign.sv
@@ -544,7 +582,9 @@ hairball --json testdata/snippets/01_mux_assign.sv
     "containers_over_limit": 0,
     "units_in_baseline": 0,
     "containers_in_baseline": 0,
-    "baseline_stale": 0
+    "baseline_stale": 0,
+    "units_waived": 0,
+    "waivers_stale": 0
   },
   "baseline": null,
   "files": [
@@ -552,6 +592,7 @@ hairball --json testdata/snippets/01_mux_assign.sv
       "path": "testdata/snippets/01_mux_assign.sv",
       "score": 1,
       "unparsed": [],
+      "waiver_faults": [],
       "containers": [
         {
           "kind": "module",
@@ -569,6 +610,8 @@ hairball --json testdata/snippets/01_mux_assign.sv
               "score": 1,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 8,
@@ -599,7 +642,7 @@ hairball --json testdata/snippets/01_mux_assign.sv
 hairball --sarif examples/before > hairball.sarif
 ```
 
-The report is JSON with a line for each member, as `--json` writes it. It holds four rules, and one result for each finding:
+The report is JSON with a line for each member, as `--json` writes it. It holds five rules, and one result for each finding:
 
 | Rule | A result is | Level |
 |:---|:---|:---|
@@ -607,11 +650,12 @@ The report is JSON with a line for each member, as `--json` writes it. It holds 
 | `module-score` | a container over the limit of `--module-threshold`, at its first line | `error` |
 | `baseline` | a line of the [baseline](#start-with-a-baseline) that is out of date | `error` |
 | `not-parsed` | a region that the parser did not read, over its lines | `warning` |
+| `waiver` | a [waiver](#accept-one-block-with-a-reason) that no unit needs, or a comment that starts like one and is none | `error` |
 
 - The message of a result starts with the text of the `error:` line that the table prints for it.
 - A result of `unit-score` lists each increment of the unit in `relatedLocations`, with its line and the words of `--explain`.
 - The message of such a result has a second sentence that links the five largest increments. GitHub shows an increment only where the message links it, and these five say where to cut first. `--explain` lists each one.
-- A score that the baseline covers is no result. GitHub shows each result as an open alert, so the report holds what fails the run and the regions that were not parsed.
+- A score that a waiver or the baseline covers is no result. GitHub shows each result as an open alert, so the report holds what fails the run and the regions that were not parsed.
 - A path is written as it was given, as a URI. Run hairball from the root of the repository, so that GitHub finds the files.
 
 <details>
@@ -793,6 +837,7 @@ GitHub shows a video player on this page only for a file that was uploaded to Gi
 | `testdata/snippets/` | the 16 examples of `docs/metric.md`, written for this project |
 | `testdata/limits/` | a file with one unit at the default limit and one unit over it |
 | `testdata/baseline/` | a small design and two baselines for it: one that is up to date and one that is older |
+| `testdata/waivers/` | a file with two waivers that hold, and a file with each fault that a waiver can have |
 | `testdata/expected/` | the stored expected results |
 | `tools/` | hairball's settings for pepegrillo's lint, complexity score and commit linter, and the script that installs Zig in CI |
 

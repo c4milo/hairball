@@ -244,3 +244,37 @@ test "a baseline in another folder records the path from that folder" {
     const read = try golden.run_in(arena, folder.dir, try with_limits(arena, &.{ "--baseline", "ci/base.txt", "rtl/link.sv", "rtl/timer.sv" }));
     try testing.expectEqual(cli.constants.exit_ok, read.status);
 }
+
+test "a waiver takes the place of a line of the baseline" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var folder = testing.tmpDir(.{});
+    defer folder.cleanup();
+    try copy_design(arena, folder.dir);
+    const run_arguments = try with_limits(arena, &.{ "--baseline", "base.txt", "rtl" });
+
+    // The block of link.sv that the baseline records at 3 gets a waiver.
+    const block_start = "  always_ff @(posedge clk) begin\n" ++ block_whole;
+    try change(arena, folder.dir, "rtl/link.sv", block_start, "  // hairball: allow 3, the handshake of the spec\n" ++ block_start);
+    const moved = try golden.run_in(arena, folder.dir, run_arguments);
+    try testing.expectEqual(cli.constants.exit_over_limit, moved.status);
+    try testing.expect(std.mem.indexOf(
+        u8,
+        moved.out,
+        "base.txt:7: error: [baseline] always_ff in module link of rtl/link.sv is recorded at 3 and now has a waiver\n",
+    ) != null);
+
+    // The baseline that is written again has one line less, and the run passes.
+    const written = try golden.run_in(arena, folder.dir, try with_limits(arena, &.{ "--write-baseline", "base.txt", "rtl" }));
+    try testing.expectEqual(cli.constants.exit_ok, written.status);
+    try testing.expect(std.mem.indexOf(u8, written.out, "6 units over the limit of 2, 1 of them waived, 5 of them in the baseline\n") != null);
+    const passed = try golden.run_in(arena, folder.dir, run_arguments);
+    try testing.expectEqual(cli.constants.exit_ok, passed.status);
+
+    // A block that grows past its waiver fails, and a new baseline does not cover it.
+    try change(arena, folder.dir, "rtl/link.sv", block, block_worse);
+    const worse = try golden.run_in(arena, folder.dir, try with_limits(arena, &.{ "--write-baseline", "base.txt", "rtl" }));
+    try testing.expectEqual(cli.constants.exit_over_limit, worse.status);
+    try testing.expect(std.mem.indexOf(u8, worse.out, "scored 4 (max 2, the waiver on line ") != null);
+}

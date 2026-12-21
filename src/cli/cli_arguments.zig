@@ -63,8 +63,12 @@ pub const help = std.fmt.comptimePrint(
     \\  --version             print the version
     \\  -h, --help            print this text
     \\
-    \\Exit status: 0 when all is well, 1 when a score is over a limit or the baseline is
-    \\out of date, 2 for a wrong argument or a file that could not be read or scored.
+    \\A comment on the line above a unit accepts its score, up to N and for a reason:
+    \\  // hairball: allow N, the reason
+    \\
+    \\Exit status: 0 when all is well, 1 when a score is over a limit or when the baseline or
+    \\a waiver is out of date, 2 for a wrong argument or a file that could not be read or
+    \\scored.
     \\
 , .{constants.unit_limit_default});
 

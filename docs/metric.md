@@ -1,6 +1,6 @@
 # Cognitive complexity for Verilog and SystemVerilog
 
-Status: draft 7, 2026-12-19. All choices are decided (section 9), the default threshold included. The tool that computes this score is `hairball`. Section 8 holds its results on four open-source designs and on the verification code of two of them.
+Status: draft 8, 2026-12-21. All choices are decided (section 9), the default threshold included. The tool that computes this score is `hairball`. Section 8 holds its results on four open-source designs and on the verification code of two of them.
 
 ## 1. What the score is for
 
@@ -738,6 +738,7 @@ Each row is a decision for the project owner. Sections 4 to 7 assume the recomme
 | H1 | Do hardware extras add points: a signal assigned in many branches, mixed `=` and `<=`, number of states? | (a) No. (b) Yes, some of them. | (a) for the score. Any of them can become a separate column later if real designs show a need. | Decided 2026-12-15: (a) |
 | H2 | Does a state machine with many states get a kinder rule or a higher threshold? A tidy one with 8 states scores 17. | (a) No. The rules of 4.1 and the threshold apply as they are, and such a block goes into a baseline. (b) The body of a `case` item is not one level deeper. (c) Each item of a `case` on a state is a unit of its own. (d) A higher default threshold. | (a). In the designs of section 8, no machine with 8 or more states comes under 15 with (b), and one of 7 does with (c). (b) leaves Sonar's rule for `switch` and lowers 82 units, decoders among them. (c) needs to know which `case` is a state machine, and the tool reads syntax only. (d) at 25 drops 63 of the 124 units that are over 15. | Decided 2026-12-19: (a) |
 | T1 | Does the tool ship with a default threshold? | (a) No default until the tool has run on real designs and the spread of scores is known. (b) A fixed number from day one. | (a). The paper gives no number. Sonar's own rule has a default for software, but I could not load the rule page on 2026-12-15 to confirm the value, so it is not quoted here. | Decided 2026-12-15: (a), and after the run of section 8 the default is 15 for a unit. The container total has no default |
+| T2 | Can a team accept one unit over the limit, with a reason? | (a) Yes, with a comment above the unit that has a number and a reason. (b) Yes, with a reason in the baseline file. (c) No. | (a). The comment moves with the code, and a reviewer sees it next to the unit. A file has to name the unit. In 1,084 files of PicoRV32, SERV, Ibex and OpenTitan, 117 of the 273 units over 15 have no name, and 37 of those share their module and kind with another one. The price is that the RTL has to be edited, and that a comment can be used to quiet the tool. So the number is a ceiling, the reason is required, and a comment that is not needed is an error. No score changes. | Decided 2026-12-21: (a) |
 
 ## 10. What the score does not measure
 

@@ -52,7 +52,7 @@ test "a run with no finding gives status 0 and a report with no result" {
     try testing.expectEqual(cli.constants.exit_ok, sarif.status);
     try testing.expectEqualStrings("", sarif.err);
     try testing.expectEqual(@as(usize, 0), (try member_strings(arena, sarif.out, "ruleId")).len);
-    try testing.expectEqual(@as(usize, 4), (try member_strings(arena, sarif.out, "id")).len);
+    try testing.expectEqual(@as(usize, 5), (try member_strings(arena, sarif.out, "id")).len);
     try testing.expect(std.mem.endsWith(u8, sarif.out, "      \"results\": []\n    }\n  ]\n}\n"));
 }
 
@@ -91,7 +91,7 @@ test "the help of each rule links a heading of the README by its text" {
     const sarif = try golden.run(arena, &.{ "--sarif", "examples/after" });
     const links = try member_strings(arena, sarif.out, "helpUri");
     const helps = try member_strings(arena, sarif.out, "markdown");
-    try testing.expectEqual(@as(usize, 4), links.len);
+    try testing.expectEqual(@as(usize, 5), links.len);
     try testing.expectEqual(links.len, helps.len);
     for (links, helps) |link, help| {
         errdefer std.debug.print("help link: {s}\nhelp: {s}\n", .{ link, help });

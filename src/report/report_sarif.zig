@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! The report of `--sarif`: the findings of a run as SARIF 2.1.0, the format that GitHub code
-//! scanning and other tools read. A score that the baseline covers is no result, since a
-//! reader such as GitHub shows each result as an open alert.
+//! scanning and other tools read. A score that a waiver or the baseline covers is no result,
+//! since a reader such as GitHub shows each result as an open alert.
 //!
 //! The structs in this file are the format: each field is one key, which is why their names
 //! are the names of SARIF. SARIF takes no `null`, so the encoder leaves out a member whose
@@ -124,7 +124,9 @@ const descriptors = [_]Descriptor{
             "This one scores more than the limit that --threshold sets, or than the default limit." },
         .help = help("Give the conditions of the unit names, flatten the branches that nest, or split the unit. " ++
             "Run hairball with --explain to list each point of the score with its line. " ++
-            "To accept the score that the unit has today, record it in a baseline with --write-baseline.", "What the score means"),
+            "To accept the score of this unit, write a waiver above it: a comment that reads " ++
+            "`hairball: allow N, the reason`. " ++
+            "To accept the score of each unit that is over the limit today, write a baseline with --write-baseline.", "What the score means"),
         .helpUri = help_uri("What the score means"),
         .defaultConfiguration = .{ .level = .@"error" },
         .properties = .{ .tags = &.{ "maintainability", "readability" }, .precision = precision, .@"problem.severity" = .@"error" },
@@ -169,6 +171,20 @@ const descriptors = [_]Descriptor{
         .defaultConfiguration = .{ .level = .warning },
         .properties = .{ .tags = &.{"maintainability"}, .precision = precision, .@"problem.severity" = .warning },
     },
+    .{
+        .id = "waiver",
+        .name = "Waiver",
+        .shortDescription = .{ .text = "A waiver does not hold as it is." },
+        .fullDescription = .{ .text = "A waiver is a comment above a unit that accepts its score, up to a number and for a reason. " ++
+            "The unit below this one is not over the limit and needs none, " ++
+            "or the comment starts like a waiver and is the waiver of no unit." },
+        .help = help("Remove the comment when the unit is not over the limit. " ++
+            "If not, write `hairball: allow N, the reason` on a line of its own, right above the unit. " ++
+            "N is the highest score to accept.", "Accept one block with a reason"),
+        .helpUri = help_uri("Accept one block with a reason"),
+        .defaultConfiguration = .{ .level = .@"error" },
+        .properties = .{ .tags = &.{"maintainability"}, .precision = precision, .@"problem.severity" = .@"error" },
+    },
 };
 
 /// How sure a result is. The same file gives the same score, so each result is certain.
@@ -180,9 +196,14 @@ fn help(comptime text: []const u8, comptime heading: []const u8) Help {
     return .{ .text = text, .markdown = text ++ "\n\nRead more: [" ++ heading ++ "](" ++ help_uri(heading) ++ ")" };
 }
 
+/// The steps that the compiler may take to write the links of the rules. Its default is 1,000,
+/// which is less than their headings need.
+const uri_branches_max = 10_000;
+
 /// The link to the part of the README that has the heading `heading`. GitHub names a heading
 /// by its small letters, with a `-` for each blank.
 fn help_uri(comptime heading: []const u8) []const u8 {
+    @setEvalBranchQuota(uri_branches_max);
     comptime var anchor: [heading.len]u8 = @splat(0);
     inline for (heading, &anchor) |byte, *out| {
         comptime assert(std.ascii.isAlphabetic(byte) or byte == ' ');

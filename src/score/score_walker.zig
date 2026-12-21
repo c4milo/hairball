@@ -16,6 +16,7 @@ const directives = @import("score_directives.zig");
 const verification = @import("score_verification.zig");
 const constraints = @import("score_constraints.zig");
 const result = @import("score_result.zig");
+const Waivers = @import("score_waivers.zig").Waivers;
 
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
@@ -106,7 +107,8 @@ pub const Walker = struct {
         assert(self.unit == null);
         assert(!self.in_continuous_assign);
         assert(!self.in_constraint);
-        return result.finish(self, path);
+        var waivers = try Waivers.read(self, root);
+        return result.finish(self, path, &waivers);
     }
 
     // The tree.
@@ -263,19 +265,23 @@ pub const Walker = struct {
         try self.unparsed.append(self.arena, .{ .first = start.row + 1, .last = end.row + 1 });
     }
 
-    /// Copies a name out of the source, with one space for each run of white space, and cut at
-    /// `constants.name_len_max` bytes.
+    /// Copies a name out of the source as `single_spaced` does, cut at `constants.name_len_max`
+    /// bytes.
     pub fn clean_name(self: *Walker, raw: []const u8) Allocator.Error![]const u8 {
-        var name: std.ArrayList(u8) = .empty;
+        const name = try self.single_spaced(raw);
+        if (name.len <= constants.name_len_max) return name;
+        return std.mem.concat(self.arena, u8, &.{ name[0..constants.name_len_max], constants.name_cut_mark });
+    }
+
+    /// Copies text out of the source, with one space for each run of white space.
+    pub fn single_spaced(self: *Walker, raw: []const u8) Allocator.Error![]const u8 {
+        var copy: std.ArrayList(u8) = .empty;
         var words = std.mem.tokenizeAny(u8, raw, " \t\r\n");
         while (words.next()) |word| {
-            if (name.items.len != 0) try name.append(self.arena, ' ');
-            try name.appendSlice(self.arena, word);
+            if (copy.items.len != 0) try copy.append(self.arena, ' ');
+            try copy.appendSlice(self.arena, word);
         }
-        if (name.items.len <= constants.name_len_max) return name.items;
-        name.shrinkRetainingCapacity(constants.name_len_max);
-        try name.appendSlice(self.arena, constants.name_cut_mark);
-        return name.items;
+        return copy.items;
     }
 
     /// Takes the message that waits for `node`.

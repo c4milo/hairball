@@ -6,6 +6,7 @@ const std = @import("std");
 const score = @import("score.zig");
 const constants = @import("constants.zig");
 const result = @import("score_result.zig");
+const Waivers = @import("score_waivers.zig").Waivers;
 const walk = @import("score_walker.zig");
 
 const testing = std.testing;
@@ -248,7 +249,8 @@ test "a score stops at the largest number of its type" {
         }
         _ = walker.open_containers.pop();
     }
-    const file = try result.finish(&walker, "test.sv");
+    var waivers: Waivers = .{ .arena = walker.arena };
+    const file = try result.finish(&walker, "test.sv", &waivers);
     try testing.expectEqual(@as(u32, score_max), file.score);
     try testing.expectEqual(@as(usize, 2), file.containers.len);
     for (file.containers) |container| {

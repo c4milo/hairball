@@ -39,6 +39,10 @@ const baseline_older = "testdata/baseline/older.txt";
 const baseline_same = "testdata/baseline/same.txt";
 const example_after = "examples/after";
 
+/// Two blocks over a limit of 2 with waivers that hold, and a file with each fault of one.
+const waivers_held = "testdata/waivers/held.sv";
+const waivers_faults = "testdata/waivers/faults.sv";
+
 pub const Run = struct {
     status: u8,
     out: []const u8,
@@ -140,6 +144,24 @@ const goldens = [_]Golden{
         .status = cli.constants.exit_over_limit,
     },
     .{ .file = "broken.sarif", .arguments = &.{ "--sarif", broken_file } },
+    // Waivers: a run that they let pass, then each way in which one does not hold.
+    .{ .file = "waivers_held.txt", .arguments = &.{ "--threshold", "2", waivers_held } },
+    .{ .file = "waivers_held_explain.txt", .arguments = &.{ "--explain", "--threshold", "2", waivers_held } },
+    .{
+        .file = "waivers_faults.txt",
+        .arguments = &.{ "--threshold", "2", waivers_faults },
+        .status = cli.constants.exit_over_limit,
+    },
+    .{
+        .file = "waivers_faults.json",
+        .arguments = &.{ "--json", "--threshold", "2", waivers_faults },
+        .status = cli.constants.exit_over_limit,
+    },
+    .{
+        .file = "waivers_faults.sarif",
+        .arguments = &.{ "--sarif", "--threshold", "2", waivers_faults },
+        .status = cli.constants.exit_over_limit,
+    },
 };
 
 fn expect_golden(arena: Allocator, file: []const u8, actual: []const u8) !void {

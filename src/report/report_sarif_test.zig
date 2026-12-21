@@ -76,14 +76,14 @@ test "a run with no finding has the rules and no result" {
     try testing.expect(std.mem.startsWith(u8, text, head));
     try testing.expect(std.mem.endsWith(u8, text, no_result));
     // Each rule has what GitHub needs of it.
-    for ([_][]const u8{ "unit-score", "module-score", "baseline", "not-parsed" }) |id| {
+    for ([_][]const u8{ "unit-score", "module-score", "baseline", "not-parsed", "waiver" }) |id| {
         try testing.expectEqual(@as(usize, 1), count(text, try std.fmt.allocPrint(arena_state.allocator(), "\"id\": \"{s}\",", .{id})));
     }
     for ([_][]const u8{
         "\"shortDescription\": {\n", "\"fullDescription\": {\n", "\"help\": {\n",
         "\"markdown\": \"",          "\\n\\nRead more: [",       "\"helpUri\": \"https://github.com/c4milo/hairball#",
     }) |key| {
-        try testing.expectEqual(@as(usize, 4), count(text, key));
+        try testing.expectEqual(@as(usize, 5), count(text, key));
     }
     try testing.expectEqual(@as(usize, 0), count(text, "null"));
 }

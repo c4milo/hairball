@@ -16,7 +16,9 @@
     "containers_over_limit": 0,
     "units_in_baseline": 0,
     "containers_in_baseline": 0,
-    "baseline_stale": 0
+    "baseline_stale": 0,
+    "units_waived": 0,
+    "waivers_stale": 0
   },
   "baseline": null,
   "files": [
@@ -24,6 +26,7 @@
       "path": "testdata/snippets/01_mux_assign.sv",
       "score": 1,
       "unparsed": [],
+      "waiver_faults": [],
       "containers": [
         {
           "kind": "module",
@@ -41,6 +44,8 @@
               "score": 1,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 8,
@@ -58,6 +63,7 @@
       "path": "testdata/snippets/02_ternary_chain.sv",
       "score": 3,
       "unparsed": [],
+      "waiver_faults": [],
       "containers": [
         {
           "kind": "module",
@@ -75,6 +81,8 @@
               "score": 3,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 12,
@@ -104,6 +112,7 @@
       "path": "testdata/snippets/03_ternary_nested.sv",
       "score": 3,
       "unparsed": [],
+      "waiver_faults": [],
       "containers": [
         {
           "kind": "module",
@@ -121,6 +130,8 @@
               "score": 3,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 9,
@@ -144,6 +155,7 @@
       "path": "testdata/snippets/04_counter_reset.sv",
       "score": 2,
       "unparsed": [],
+      "waiver_faults": [],
       "containers": [
         {
           "kind": "module",
@@ -161,6 +173,8 @@
               "score": 2,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 11,
@@ -190,6 +204,7 @@
       "path": "testdata/snippets/05_counter_reset_flat.sv",
       "score": 2,
       "unparsed": [],
+      "waiver_faults": [],
       "containers": [
         {
           "kind": "module",
@@ -207,6 +222,8 @@
               "score": 2,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 10,
@@ -236,6 +253,7 @@
       "path": "testdata/snippets/06_case_decoder.sv",
       "score": 1,
       "unparsed": [],
+      "waiver_faults": [],
       "containers": [
         {
           "kind": "module",
@@ -253,6 +271,8 @@
               "score": 1,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 9,
@@ -270,6 +290,7 @@
       "path": "testdata/snippets/07_fsm_next_state.sv",
       "score": 9,
       "unparsed": [],
+      "waiver_faults": [],
       "containers": [
         {
           "kind": "module",
@@ -287,6 +308,8 @@
               "score": 9,
               "over_limit": true,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 16,
@@ -333,6 +356,8 @@
               "score": 0,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 36,
@@ -349,6 +374,8 @@
               "score": 0,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": []
             }
           ]
@@ -359,6 +386,7 @@
       "path": "testdata/snippets/08_nested_ifs.sv",
       "score": 10,
       "unparsed": [],
+      "waiver_faults": [],
       "containers": [
         {
           "kind": "module",
@@ -376,6 +404,8 @@
               "score": 10,
               "over_limit": true,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 14,
@@ -411,6 +441,7 @@
       "path": "testdata/snippets/09_flat_condition.sv",
       "score": 2,
       "unparsed": [],
+      "waiver_faults": [],
       "containers": [
         {
           "kind": "module",
@@ -428,6 +459,8 @@
               "score": 1,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 14,
@@ -444,6 +477,8 @@
               "score": 1,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 17,
@@ -461,6 +496,7 @@
       "path": "testdata/snippets/10_for_loop.sv",
       "score": 4,
       "unparsed": [],
+      "waiver_faults": [],
       "containers": [
         {
           "kind": "module",
@@ -478,6 +514,8 @@
               "score": 4,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 13,
@@ -507,6 +545,7 @@
       "path": "testdata/snippets/11_generate_if.sv",
       "score": 4,
       "unparsed": [],
+      "waiver_faults": [],
       "containers": [
         {
           "kind": "module",
@@ -524,6 +563,8 @@
               "score": 2,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 10,
@@ -546,6 +587,8 @@
               "score": 2,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 12,
@@ -562,6 +605,8 @@
               "score": 0,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": []
             }
           ]
@@ -572,6 +617,7 @@
       "path": "testdata/snippets/12_ifdef.sv",
       "score": 4,
       "unparsed": [],
+      "waiver_faults": [],
       "containers": [
         {
           "kind": "module",
@@ -589,6 +635,8 @@
               "score": 2,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 7,
@@ -611,6 +659,8 @@
               "score": 0,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": []
             },
             {
@@ -620,6 +670,8 @@
               "score": 2,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 12,
@@ -636,6 +688,8 @@
               "score": 0,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": []
             }
           ]
@@ -646,6 +700,7 @@
       "path": "testdata/snippets/13_reverse_case.sv",
       "score": 4,
       "unparsed": [],
+      "waiver_faults": [],
       "containers": [
         {
           "kind": "module",
@@ -663,6 +718,8 @@
               "score": 4,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 13,
@@ -698,6 +755,7 @@
       "path": "testdata/snippets/14_logic_runs.sv",
       "score": 8,
       "unparsed": [],
+      "waiver_faults": [],
       "containers": [
         {
           "kind": "module",
@@ -715,6 +773,8 @@
               "score": 8,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 15,
@@ -774,6 +834,7 @@
       "path": "testdata/snippets/15_task_loop.sv",
       "score": 3,
       "unparsed": [],
+      "waiver_faults": [],
       "containers": [
         {
           "kind": "module",
@@ -791,6 +852,8 @@
               "score": 3,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 10,
@@ -814,6 +877,7 @@
       "path": "testdata/snippets/16_class_constraint.sv",
       "score": 9,
       "unparsed": [],
+      "waiver_faults": [],
       "containers": [
         {
           "kind": "class",
@@ -831,6 +895,8 @@
               "score": 5,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 9,
@@ -865,6 +931,8 @@
               "score": 4,
               "over_limit": false,
               "in_baseline": false,
+              "waived": false,
+              "waiver": null,
               "increments": [
                 {
                   "line": 21,

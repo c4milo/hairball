@@ -33,6 +33,14 @@ pub const wrapper_depth_max = 4096;
 /// declaration, or on the header that is one of its first children.
 pub const header_children_max = 4;
 
+/// What a comment starts with when it is a waiver (`score_waivers.zig`), and the word that
+/// comes after it.
+pub const waiver_mark = "hairball:";
+pub const waiver_verb = "allow";
+
+/// The base of the number in a waiver.
+pub const decimal = 10;
+
 /// The fewest conditional directives that a file with an include guard holds: the `` `ifndef ``
 /// and its `` `endif ``.
 pub const guard_directives_min = 2;

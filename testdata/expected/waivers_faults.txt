@@ -1,0 +1,20 @@
+SCORE  UNIT         CONTAINER      LOCATION
+    3  always_ff    module faults  testdata/waivers/faults.sv:14
+    3  always_comb  module faults  testdata/waivers/faults.sv:26
+    3  always_comb  module faults  testdata/waivers/faults.sv:42
+    1  assign w     module faults  testdata/waivers/faults.sv:22
+
+TOTAL  UNITS    MAX  CONTAINER      LOCATION
+   10      5      3  module faults  testdata/waivers/faults.sv:3
+
+testdata/waivers/faults.sv:14: error: [unit-score] always_ff in module faults scored 3 (max 2, the waiver on line 13 allows 2)
+testdata/waivers/faults.sv:26: error: [unit-score] always_comb in module faults scored 3 (max 2)
+testdata/waivers/faults.sv:21: error: [waiver] assign w in module faults scored 1 and needs no waiver (max 2)
+testdata/waivers/faults.sv:25: error: [waiver] the waiver has no reason; write `hairball: allow N, the reason`
+testdata/waivers/faults.sv:34: error: [waiver] the waiver covers nothing: the next line of code does not start a unit
+testdata/waivers/faults.sv:36: error: [waiver] the waiver is on a line with code; put it on a line of its own above the unit
+testdata/waivers/faults.sv:39: error: [waiver] the waiver does not read `hairball: allow N, the reason`
+testdata/waivers/faults.sv:41: error: [waiver] the unit has a waiver already
+
+1 files, 1 containers, 5 units, score 10, highest unit 3
+3 units over the limit of 2, 1 of them waived

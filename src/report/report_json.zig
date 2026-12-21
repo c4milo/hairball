@@ -47,6 +47,8 @@ const Stale = struct {
     /// The score of the unit now, when it is still over the limit. Null when nothing over
     /// the limit is left for the line.
     score: ?u32,
+    /// Whether nothing is left for the line since the unit now has a waiver.
+    has_waiver: bool,
 };
 
 const Limits = struct {
@@ -58,6 +60,8 @@ const File = struct {
     path: []const u8,
     score: u32,
     unparsed: []const score.LineRange,
+    /// The comments that start like a waiver and are the waiver of no unit.
+    waiver_faults: []const score.WaiverFault,
     containers: []const Container,
 };
 
@@ -81,6 +85,10 @@ const Unit = struct {
     over_limit: bool,
     /// Whether the baseline covers a score that is over the limit.
     in_baseline: bool,
+    /// Whether the waiver covers a score that is over the limit.
+    waived: bool,
+    /// The comment above the unit that accepts its score. Null when it has none.
+    waiver: ?score.Waiver,
     increments: []const score.Increment,
 };
 
@@ -117,6 +125,7 @@ fn baseline_view(arena: Allocator, comparison: *const baseline.Comparison) Alloc
             .name = try utf8(arena, from.entry.unit_name),
             .recorded = from.entry.score,
             .score = if (from.now) |*now| now.entry.score else null,
+            .has_waiver = from.has_waiver,
         };
     }
     return .{ .path = try utf8(arena, comparison.file), .stale = stale };
@@ -127,7 +136,18 @@ fn file_view(arena: Allocator, file: *const score.FileScore, options: report.Opt
     for (file.containers, containers) |*container, *view| {
         view.* = try container_view(arena, container, options);
     }
-    return .{ .path = try utf8(arena, file.path), .score = file.score, .unparsed = file.unparsed, .containers = containers };
+    return .{
+        .path = try utf8(arena, file.path),
+        .score = file.score,
+        .unparsed = file.unparsed,
+        .waiver_faults = file.waiver_faults,
+        .containers = containers,
+    };
+}
+
+fn waiver_view(arena: Allocator, given: ?score.Waiver) Allocator.Error!?score.Waiver {
+    const waiver = given orelse return null;
+    return .{ .line = waiver.line, .max = waiver.max, .reason = try utf8(arena, waiver.reason) };
 }
 
 fn container_view(arena: Allocator, container: *const score.Container, options: report.Options) Allocator.Error!Container {
@@ -140,6 +160,8 @@ fn container_view(arena: Allocator, container: *const score.Container, options: 
             .score = unit.score,
             .over_limit = report.is_over(unit.score, options.unit_limit),
             .in_baseline = report.is_covered(unit.score, report.unit_allowance(unit, options)),
+            .waived = report.is_over(unit.score, options.unit_limit) and report.is_waived(unit),
+            .waiver = try waiver_view(arena, unit.waiver),
             .increments = unit.increments,
         };
     }

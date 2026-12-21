@@ -12,6 +12,8 @@
 //!    its line fails: it got worse.
 //! 3. A unit with no line fails: it is not in the baseline. A line with no unit is stale.
 //!
+//! A unit with a waiver takes no line, whatever it scores: the waiver answers for it.
+//!
 //! Step 1 comes first so that a unit that did not change keeps its line, whatever the other
 //! units of its group did. A run passes only when each line holds and each unit has one, so
 //! steps 2 and 3 choose what a failed run says, and never whether it fails.
@@ -87,6 +89,7 @@ fn add_container(
             .address = @intFromPtr(unit),
             .source_path = paths.source,
             .line = unit.line,
+            .has_waiver = unit.waiver != null,
         });
     }
 }
@@ -155,8 +158,12 @@ const Matcher = struct {
     fn match(matcher: *Matcher, recorded: []const Entry, items: []const Item) Allocator.Error!void {
         var open_entries: std.ArrayList(Entry) = .empty;
         var open_items: std.ArrayList(Item) = .empty;
-        try matcher.pair_equal(recorded, items, &open_entries, &open_items);
-        try matcher.pair_rest(open_entries.items, open_items.items);
+        var counted: std.ArrayList(Item) = .empty;
+        for (items) |item| {
+            if (!item.has_waiver) try counted.append(matcher.arena, item);
+        }
+        try matcher.pair_equal(recorded, counted.items, &open_entries, &open_items);
+        try matcher.pair_rest(open_entries.items, open_items.items, counted.items.len != items.len);
     }
 
     /// Step 1. What finds no pair goes to `open_entries` and `open_items`, the highest score
@@ -190,7 +197,13 @@ const Matcher = struct {
     }
 
     /// Steps 2 and 3, over what step 1 left. No score is in both, so no pair is equal.
-    fn pair_rest(matcher: *Matcher, entries: []const Entry, items: []const Item) Allocator.Error!void {
+    /// `has_waiver` says that a unit of the group has a waiver.
+    fn pair_rest(
+        matcher: *Matcher,
+        entries: []const Entry,
+        items: []const Item,
+        has_waiver: bool,
+    ) Allocator.Error!void {
         const pairs = @min(entries.len, items.len);
         for (entries[0..pairs], items[0..pairs]) |entry, *item| {
             assert(entry.score != item.entry.score);
@@ -198,6 +211,8 @@ const Matcher = struct {
             if (entry.score < item.entry.score) continue;
             try matcher.stale.append(matcher.arena, .{ .entry = entry, .now = item.* });
         }
-        for (entries[pairs..]) |entry| try matcher.stale.append(matcher.arena, .{ .entry = entry, .now = null });
+        for (entries[pairs..]) |entry| {
+            try matcher.stale.append(matcher.arena, .{ .entry = entry, .now = null, .has_waiver = has_waiver });
+        }
     }
 };

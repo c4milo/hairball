@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Turns what the walk recorded into the score of the file: the roll-up of section 5.
+//! Turns what the walk recorded into the score of the file: the roll-up of section 5. Each
+//! unit takes the waiver above it on the way.
 const std = @import("std");
 const score = @import("score.zig");
 const walk = @import("score_walker.zig");
+const Waivers = @import("score_waivers.zig").Waivers;
 
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const Walker = walk.Walker;
 
-/// The score of the file that `walker` walked.
-pub fn finish(walker: *Walker, path: []const u8) Allocator.Error!score.FileScore {
+/// The score of the file that `walker` walked and that `waivers` was read from.
+pub fn finish(walker: *Walker, path: []const u8, waivers: *Waivers) Allocator.Error!score.FileScore {
     const containers = try walker.arena.alloc(score.Container, walker.containers.items.len);
     var total: u32 = 0;
     for (walker.containers.items, containers) |*builder, *container| {
-        container.* = try finish_container(walker.arena, builder);
+        container.* = try finish_container(walker.arena, builder, waivers);
         total +|= container.score;
     }
     std.mem.sort(score.Container, containers, {}, container_before);
@@ -23,10 +25,15 @@ pub fn finish(walker: *Walker, path: []const u8) Allocator.Error!score.FileScore
         .score = total,
         .containers = containers,
         .unparsed = try merge_unparsed(walker),
+        .waiver_faults = try waivers.finish(),
     };
 }
 
-fn finish_container(arena: Allocator, builder: *const walk.ContainerBuilder) Allocator.Error!score.Container {
+fn finish_container(
+    arena: Allocator,
+    builder: *const walk.ContainerBuilder,
+    waivers: *Waivers,
+) Allocator.Error!score.Container {
     const units = try arena.alloc(score.Unit, builder.units.items.len);
     var sum: u32 = 0;
     var max: u32 = 0;
@@ -45,6 +52,8 @@ fn finish_container(arena: Allocator, builder: *const walk.ContainerBuilder) All
     }
     assert(max <= sum);
     std.mem.sort(score.Unit, units, {}, unit_before);
+    // After the sort, so that the first unit of a line takes the waiver above it.
+    for (units) |*unit| unit.waiver = waivers.take(unit.line);
     return .{
         .kind = builder.kind,
         .name = builder.name,

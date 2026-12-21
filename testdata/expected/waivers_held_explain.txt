@@ -1,0 +1,12 @@
+testdata/waivers/held.sv  score 7
+  module arbiter  line 2  score 7
+    always_comb  line 11  score 4  (over the limit of 2, the waiver on line 10 allows 4: the order of the requests is the priority of the spec)
+      line 12  +1  if
+      line 13  +1  else if
+      line 14  +1  else if
+      line 15  +1  else
+    always_ff  line 19  score 3  (over the limit of 2, the waiver on line 18 allows 9: waits for a split of the lock)
+      line 20  +0  reset frame
+      line 21  +1  else if
+      line 22  +2  if  (nesting 1)
+
