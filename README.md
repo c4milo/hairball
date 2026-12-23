@@ -32,7 +32,7 @@ Each [release](https://github.com/c4milo/hairball/releases) has the program for 
 
 The macOS programs are not notarized. macOS refuses to run one that a browser downloaded until you clear its quarantine flag with `xattr -d com.apple.quarantine hairball`. A download with `curl` has no such flag.
 
-To build hairball yourself you need [Zig](https://ziglang.org/download/) 0.16. CI builds and tests it on Linux and macOS.
+To build hairball yourself you need [Zig](https://ziglang.org/download/) 0.16. CI builds and tests it on Linux. The maintainer tests it on macOS by hand.
 
 ```bash
 zig build -Drelease

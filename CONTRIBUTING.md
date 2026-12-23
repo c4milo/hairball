@@ -29,7 +29,7 @@ This runs everything a change has to pass:
 - The lint and the cognitive complexity limit of [pepegrillo](https://github.com/c4milo/pepegrillo) over hairball's own Zig code. A function scores 15 or less, a file holds 500 lines or less, a number over 1 has a name, and a module imports another by its name. `tools/lint.zig` holds the rules and their settings.
 - The format check, `zig fmt`.
 
-CI runs the same command on Linux (x86-64 and aarch64) and on macOS (arm64), for each push to `main` and each pull request, once for the debug build and once with `-Drelease`. `.github/workflows/ci.yml` holds the steps, and `tools/install_zig.sh` installs the pinned Zig release there.
+CI runs the same command on Linux (x86-64 and aarch64), for each push to `main` and each pull request, once for the debug build and once with `-Drelease`. CI has no macOS job, because GitHub rarely has a free macOS machine. If your change can behave differently on macOS, run the command on a Mac. `.github/workflows/ci.yml` holds the steps, and `tools/install_zig.sh` installs the pinned Zig release there.
 
 ## Change a scoring rule
 
