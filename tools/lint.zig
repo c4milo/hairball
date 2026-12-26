@@ -150,6 +150,10 @@ const slow_std = rules.slow_std.Rule(.{
     .scope = .{ .extensions = zig_files, .include_directories = &.{ "src", "tools" } },
 });
 
+/// standard-terms: a name uses the term that programmers already know, such as `idle_timeout_ns`
+/// and not `silence_ns`. The rule holds the list of words.
+const standard_terms = rules.standard_terms.Rule(.{ .scope = .{ .extensions = zig_files } });
+
 const registered = .{
     determinism,
     unbounded_loop,
@@ -167,6 +171,7 @@ const registered = .{
     kept_options_pointer,
     type_function_suffix,
     slow_std,
+    standard_terms,
 };
 
 const Linter = lint.Linter(registered);
@@ -182,7 +187,7 @@ test "the registered rules are the rules that this test lists" {
         "determinism",    "unbounded-loop",   "relative-import", "markdown",             "file-length",
         "magic-numbers",  "static-alignment", "global-state",    "defer-order",          "unreleased-acquire",
         "undefined-fill", "denied-words",     "plain-words",     "kept-options-pointer", "type-function-suffix",
-        "slow-std",
+        "slow-std",       "standard-terms",
     };
     try testing.expectEqual(expected.len, Linter.count);
     inline for (registered, 0..) |rule, index| {

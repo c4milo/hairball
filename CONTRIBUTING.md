@@ -26,7 +26,7 @@ This runs everything a change has to pass:
 
 - The tests of each module. `zig build test-score` and the like run one module alone.
 - A comparison of what the program prints for `testdata/` and `examples/` with the stored expected results in `testdata/expected/`. After a change of behaviour, `zig build test -Dupdate-golden` writes them again, and the stored baseline `testdata/baseline/same.txt` with them. Read the diff before you commit it.
-- The lint and the cognitive complexity limit of [pepegrillo](https://github.com/c4milo/pepegrillo) over hairball's own Zig code. A function scores 15 or less, a file holds 500 lines or less, a number over 1 has a name, and a module imports another by its name. `tools/lint.zig` holds the rules and their settings.
+- The lint and the cognitive complexity limit of [pepegrillo](https://github.com/c4milo/pepegrillo) over hairball's own Zig code. A function scores 15 or less, a file holds 500 lines or less, a number over 1 has a name, a module imports another by its name, and a name uses the standard term, such as `idle_timeout_ns` and not `silence_ns`. `tools/lint.zig` holds the rules and their settings.
 - The format check, `zig fmt`.
 
 CI runs the same command on Linux (x86-64 and aarch64), for each push to `main` and each pull request, once for the debug build and once with `-Drelease`. CI has no macOS job, because GitHub rarely has a free macOS machine. If your change can behave differently on macOS, run the command on a Mac. `.github/workflows/ci.yml` holds the steps, and `tools/install_zig.sh` installs the pinned Zig release there.
@@ -41,7 +41,7 @@ Test input is code written for this project, or open-source RTL with its license
 
 ## Write the commit message
 
-Commit messages are [Conventional Commits](https://www.conventionalcommits.org): `type(scope): description`, for example `feat(score): count generate loops`. `zig build lint-commits` checks the commits of a branch, and `zig build hooks` installs a pre-push hook that does the same. `tools/commit_lint.zig` lists the scopes, and the trailers that a message may have.
+Commit messages are [Conventional Commits](https://www.conventionalcommits.org): `type(scope): description`, for example `feat(score): count generate loops`. `zig build lint-commits` checks the commits of a branch, and `zig build hooks` installs a pre-push hook that does the same, and then runs the format check and the lint. `tools/commit_lint.zig` lists the scopes, and the trailers that a message may have.
 
 ## Find your way in the code
 
