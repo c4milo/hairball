@@ -9,7 +9,8 @@
 //!   `-Dupdate-golden` writes the files of testdata/expected again from what the program prints.
 //! - `zig build lint-commits` checks the commit messages of `origin/main..HEAD`, and
 //!   `-Dcommit-range=<range>` picks another range. `zig build hooks` points this clone's
-//!   core.hooksPath at .githooks.
+//!   core.hooksPath at .githooks. Before a push, the hook also runs `zig build pre-push`: the
+//!   format check and the lint.
 //! - `zig build dist` writes the archives of a release and their SHA-256 to zig-out/dist.
 //!
 //! The tools take pepegrillo, a lazy package in build.zig.zon, which the program never links.
@@ -151,7 +152,11 @@ pub fn build(b: *std.Build) void {
     const pepegrillo_dependency = b.lazyDependency("pepegrillo", .{}) orelse return;
     const pepegrillo = pepegrillo_dependency.module("pepegrillo");
 
-    test_step.dependOn(add_lint_step(b, pepegrillo));
+    const lint_step = add_lint_step(b, pepegrillo);
+    test_step.dependOn(lint_step);
+    const pre_push_step = b.step("pre-push", "Run the quick checks that .githooks/pre-push runs");
+    pre_push_step.dependOn(&fmt.step);
+    pre_push_step.dependOn(lint_step);
     for (tool_test_roots) |root| {
         const tool_tests = b.addTest(.{ .name = std.fs.path.stem(root), .root_module = tool_module(b, pepegrillo, root) });
         test_step.dependOn(&b.addRunArtifact(tool_tests).step);
